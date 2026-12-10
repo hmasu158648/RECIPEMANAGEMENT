@@ -12,3 +12,6 @@ id_*
 
 # 依存パッケージ
 node_modules/
+
+# 参考資料（提出物には含めない）
+docs/reference-taskmanagement/
