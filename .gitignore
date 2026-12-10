@@ -1,0 +1,14 @@
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
+
+# 秘密情報
+.env
+.env.*
+*.pem
+id_*
+
+# 依存パッケージ
+node_modules/
