@@ -2,16 +2,31 @@
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
+tfplan
 .terraform/
 
 # 秘密情報
 .env
 .env.*
+!.env.example
 *.pem
+*.key
 id_*
 
-# 依存パッケージ
+# 依存パッケージ・仮想環境
 node_modules/
+.venv/
+
+# ビルド・実行で生成されるもの
+.next/
+out/
+next-env.d.ts
+__pycache__/
+.pytest_cache/
+
+# 個人用の Claude Code 設定
+.claude/settings.local.json
 
 # 参考資料（提出物には含めない）
 docs/reference-taskmanagement/
