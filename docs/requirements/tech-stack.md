@@ -2,26 +2,28 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.1 |
-| 更新日 | 2026-12-10 |
+| 版 | 0.2 |
+| 更新日 | 2026-12-11 |
 | 状態 | 確認済み |
 | 上位文書 | [要件定義書](requirements.md) |
 
 ## 1. 使う技術
-版は 2026-12-10 時点のものです。確認元と、確認していない項目は、表の下に書きます。実際に使う版は、開発の開始時に設定ファイルで固定します。
+版は、特に書かないものは 2026-12-10 時点です。FastAPI、pydantic-settings、httpx2 は 2026-12-11 に確認しました。確認元と、確認していない項目は、表の下に書きます。実際に使う版は、開発の開始時に設定ファイルで固定します。
 
 | 役割 | 技術 | 版 | ひとこと |
 |---|---|---|---|
 | 画面 | Next.js / React | 16.5 / 19.3 | React のフレームワーク |
 | 画面の言語 | TypeScript | 6.0 系(確認時点の最新は 6.0.3) | 型のある JavaScript |
 | 画面の見た目 | Tailwind CSS | 4.3 | CSS をクラス名で書く仕組み |
-| API | FastAPI / Uvicorn | 0.166 / 0.56 | Uvicorn は Python の実行サーバー |
+| API | FastAPI / Uvicorn | 0.167 / 0.56 | Uvicorn は Python の実行サーバー |
 | API の言語 | Python | 3.13 | |
 | ORM | SQLAlchemy | 2.1 | テーブルを Python のクラスで扱う仕組み |
 | DB の移行 | Alembic | 1.20 | テーブル定義の変更履歴を管理する |
 | DB ドライバー | PyMySQL | 1.2 | 本体は Python だけで書かれている |
 | 認証の追加部品 | cryptography | 51.0(確認時点の最新) | MySQL 8.4 の認証方式(`caching_sha2_password`)で PyMySQL が使う。`PyMySQL[rsa]` で導入する |
+| 設定の読み込み | pydantic-settings | 2.16 | 環境変数と `.env` から設定を読む |
 | テスト | pytest | 9.2 | Python のテストツール |
+| テストの通信 | httpx2 | 2.18 | テストから API を呼ぶ部品。Starlette では `httpx` が非推奨になったため使う |
 | DB | MySQL | 8.4 LTS | LTS は長期サポート版 |
 | ビルド | Node.js | 26 LTS | PC だけで使う |
 | Web サーバー | nginx | OS のパッケージの版 | 画面の配信と `/api` の中継 |
@@ -32,7 +34,8 @@
 | 確認元 | 確認した項目 |
 |---|---|
 | npm(公開レジストリ) | Next.js、React、TypeScript、Tailwind CSS |
-| PyPI(公開レジストリ) | FastAPI、Uvicorn、SQLAlchemy、Alembic、PyMySQL、cryptography、pytest |
+| PyPI(公開レジストリ) | FastAPI、Uvicorn、SQLAlchemy、Alembic、PyMySQL、cryptography、pydantic-settings、pytest、httpx2 |
+| [Starlette の公式説明](https://starlette.dev/testclient/) | テストクライアントで `httpx` が非推奨で、`httpx2` が推奨されていること |
 | PyMySQL の公式説明(PyPI 掲載) | `caching_sha2_password` には追加の部品(`PyMySQL[rsa]`)が必要なこと |
 | endoflife.date(**第三者サイト**) | Python、Node.js、RDS for MySQL のサポート期間 |
 | 手元の PC のコマンド | Terraform、Node.js、Python、MySQL の版 |
