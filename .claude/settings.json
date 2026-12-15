@@ -6,7 +6,9 @@
       "PowerShell(terraform*apply*)",
       "PowerShell(terraform*destroy*)",
       "Bash(git push*)",
-      "PowerShell(git push*)"
+      "PowerShell(git push*)",
+      "Bash(gh pr merge*)",
+      "PowerShell(gh pr merge*)"
     ],
     "deny": [
       "Bash(terraform*-auto-approve*)",
@@ -14,7 +16,21 @@
       "Read(**/.env)",
       "Read(**/*.tfvars)",
       "Read(**/*.tfstate*)",
-      "Read(**/*.pem)"
+      "Read(**/*.tfplan)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/id_*)",
+      "Read(~/.ssh/**)",
+      "Bash(cat*.env)",
+      "Bash(cat*.env *)",
+      "Bash(head*.env)",
+      "Bash(head*.env *)",
+      "Bash(tail*.env)",
+      "Bash(tail*.env *)",
+      "PowerShell(Get-Content*.env)",
+      "PowerShell(Get-Content*.env *)",
+      "PowerShell(type*.env)",
+      "PowerShell(type*.env *)"
     ]
   }
 }
