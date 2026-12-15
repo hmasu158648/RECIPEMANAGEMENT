@@ -1,0 +1,27 @@
+# 手元の開発用の MySQL。EC2 では使いません。
+# パスワードは、このファイルと同じ場所の .env から読みます(Git に入れません)。
+name: recipe-management
+
+services:
+  db:
+    image: mysql:8.4
+    # 文字コードと照合順序は、DB 設計(docs/design/database.md)に合わせます
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_as_ci"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env に MYSQL_ROOT_PASSWORD を設定してください}
+      MYSQL_DATABASE: recipe
+      MYSQL_USER: recipe_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env に MYSQL_PASSWORD を設定してください}
+    ports:
+      # この PC からだけ接続できるようにします
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:
