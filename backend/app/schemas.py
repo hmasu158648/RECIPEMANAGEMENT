@@ -257,3 +257,43 @@ class RecipeListItem(BaseModel):
     category: CategoryOut
     cook_minutes: int | None
     is_favorite: bool
+
+
+class FavoriteIn(BaseModel):
+    model_config = ConfigDict(validate_default=True)
+
+    is_favorite: bool | None = None
+
+    @field_validator("is_favorite", mode="before")
+    @classmethod
+    def check_is_favorite(cls, value: Any) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError("お気に入りは、true か false で指定してください")
+        return value
+
+
+class FavoriteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    is_favorite: bool
+
+
+class ExportRecipe(BaseModel):
+    """書き出しの1件。id と日時は含めない。カテゴリは、番号ではなく名前。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    category: str
+    description: str | None
+    cook_minutes: int | None
+    servings: int | None
+    is_favorite: bool
+    ingredients: list[IngredientOut]
+    steps: list[StepOut]
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def category_name(cls, value: Any) -> Any:
+        return getattr(value, "name", value)

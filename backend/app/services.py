@@ -114,3 +114,57 @@ def list_recipes(
         .order_by(*_order_by(sort))
     )
     return list(session.scalars(statement).all())
+
+
+def update_recipe(session: Session, recipe_id: int, data: RecipeIn) -> Recipe:
+    recipe = get_recipe(session, recipe_id)
+    check_category(session, data.category_id)
+
+    recipe.name = data.name
+    recipe.category_id = data.category_id
+    recipe.description = data.description
+    recipe.cook_minutes = data.cook_minutes
+    recipe.servings = data.servings
+    recipe.updated_at = _now()  # 更新日だけを新しくする。created_at と is_favorite は変えない
+
+    # 材料と手順は、全部を入れ替える。同じ番号(position)の行が、一時的に重ならないよう、
+    # 古い行の削除を先に DB へ送ってから、新しい行を足す
+    recipe.ingredients.clear()
+    recipe.steps.clear()
+    session.flush()
+    recipe.ingredients.extend(
+        Ingredient(position=i, name=x.name, quantity=x.quantity, unit=x.unit, grams=x.grams)
+        for i, x in enumerate(data.ingredients, start=1)
+    )
+    recipe.steps.extend(Step(position=i, body=x.body) for i, x in enumerate(data.steps, start=1))
+
+    # 削除と追加は、1つのトランザクション。途中で失敗したら、元の内容のまま残る
+    session.commit()
+    return get_recipe(session, recipe_id)
+
+
+def delete_recipe(session: Session, recipe_id: int) -> None:
+    recipe = get_recipe(session, recipe_id)
+    session.delete(recipe)  # 材料と手順は、DB の CASCADE で消える
+    session.commit()
+
+
+def set_favorite(session: Session, recipe_id: int, is_favorite: bool) -> Recipe:
+    recipe = get_recipe(session, recipe_id)
+    recipe.is_favorite = is_favorite  # updated_at は変えない
+    session.commit()
+    return recipe
+
+
+def export_recipes(session: Session) -> list[Recipe]:
+    """全レシピを、登録の古い順に返す。"""
+    statement = (
+        select(Recipe)
+        .options(
+            joinedload(Recipe.category),
+            selectinload(Recipe.ingredients),
+            selectinload(Recipe.steps),
+        )
+        .order_by(Recipe.created_at.asc(), Recipe.id.asc())
+    )
+    return list(session.scalars(statement).all())
