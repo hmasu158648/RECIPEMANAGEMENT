@@ -68,9 +68,14 @@ const MAX_ROWS = 50;
 const app = document.getElementById("app");
 const alertBox = document.getElementById("alert");
 const offlineCheck = document.getElementById("proto-offline");
+const slowCheck = document.getElementById("proto-slow");
 
 // 一覧の検索と絞り込みは、他の画面から戻っても保つ
-const filters = { query: "", category: "", favoriteOnly: false };
+const filters = { query: "", category: "", favoriteOnly: false, sort: "newest" };
+const SORTS = [["newest", "新しい順"], ["oldest", "古い順"], ["name", "名前順"], ["cook_minutes", "調理時間が短い順"]];
+
+// 登録・編集の画面で、入力内容が変わっているかを返す関数(画面を離れるときの確認に使う)。それ以外の画面では null。
+let leaveGuard = null;
 
 // ---------- 見本データ ----------
 
@@ -313,7 +318,7 @@ const canAnimate = () => Boolean(window.gsap) && !reducedMotion.matches;
 let enterNext = true; // 次に表示する画面を、ふわっと出す(画面を移ったときだけ)
 
 function show(...children) {
-  app.replaceChildren(...children);
+  app.replaceChildren(...children.filter(Boolean));
   if (enterNext && canAnimate()) {
     gsap.fromTo(app, { opacity: 0, y: 8 },
       { opacity: 1, y: 0, duration: 0.28, ease: "power2.out", clearProps: "opacity,transform" });
@@ -332,7 +337,31 @@ function showAlert(message) {
   }
 }
 
-function ask(message, onYes) {
+// 成功のお知らせ。次の画面に出し、3秒で消す(エラーは showAlert で、自動では消さない)。
+const noticeBox = document.getElementById("notice");
+let pendingNotice = null;
+let noticeTimer = null;
+
+function hideNotice() {
+  clearTimeout(noticeTimer);
+  noticeBox.hidden = true;
+  noticeBox.textContent = "";
+}
+
+function flushNotice() {
+  if (!pendingNotice) return;
+  hideNotice();
+  noticeBox.textContent = pendingNotice;
+  noticeBox.hidden = false;
+  pendingNotice = null;
+  if (canAnimate()) {
+    gsap.fromTo(noticeBox, { y: -24, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.3, ease: "power2.out", clearProps: "opacity,transform" });
+  }
+  noticeTimer = setTimeout(hideNotice, 3000);
+}
+
+function ask(message, onYes, yesLabel = "はい", noLabel = "いいえ") {
   let closing = false;
   const close = (after) => {
     if (closing) return;
@@ -344,8 +373,8 @@ function ask(message, onYes) {
   const dialog = h("dialog", {},
     h("p", { textContent: message }),
     h("div", { className: "actions" },
-      h("button", { type: "button", textContent: "はい", onclick: () => close(onYes) }),
-      h("button", { type: "button", textContent: "いいえ", autofocus: true, onclick: () => close() })));
+      h("button", { type: "button", textContent: yesLabel, onclick: () => close(onYes) }),
+      h("button", { type: "button", textContent: noLabel, autofocus: true, onclick: () => close() })));
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();
@@ -427,7 +456,156 @@ function searchRecipes() {
       const targets = [r.name, ...r.ingredients.map((i) => i.name)].map(normalize);
       return words.every((word) => targets.some((target) => target.includes(word)));
     })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+    .sort(compareBy(filters.sort));
+}
+
+// 並び順。どれも、同じ値のときは新しい順にそろえる。
+const newestFirst = (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+
+function compareBy(sort) {
+  if (sort === "oldest") return (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id;
+  if (sort === "name") {
+    // 検索と同じ文字の扱いで比べる。漢字は読みではなく文字の並びになる(五十音順にならない)。
+    return (a, b) => {
+      const x = normalize(a.name);
+      const y = normalize(b.name);
+      return x < y ? -1 : x > y ? 1 : newestFirst(a, b);
+    };
+  }
+  if (sort === "cook_minutes") {
+    // 未入力は最後
+    return (a, b) => (a.cookMinutes ?? Infinity) - (b.cookMinutes ?? Infinity) || newestFirst(a, b);
+  }
+  return newestFirst;
+}
+
+// 全レシピを JSON ファイルにして保存する(内部の番号と日時は含めない。古い順)。
+function exportRecipes() {
+  showAlert("");
+  if (offlineCheck.checked) return showAlert("書き出せませんでした");
+  const list = [...data.recipes].sort(compareBy("oldest")).map((r) => ({
+    name: r.name,
+    category: r.category,
+    description: r.description,
+    cook_minutes: r.cookMinutes,
+    servings: r.servings,
+    is_favorite: r.isFavorite,
+    ingredients: r.ingredients.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, grams: i.grams })),
+    steps: r.steps.map((body) => ({ body })),
+  }));
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const link = h("a", {
+    href: URL.createObjectURL(new Blob([JSON.stringify(list, null, 2)], { type: "application/json" })),
+    download: `recipes-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.json`,
+  });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(link.href);
+}
+
+// ---------- 検索の入力候補(F-12) ----------
+
+// 漢字の読みは、外部の kuromoji(形態素解析。フォーク版 @patdx/kuromoji)で調べる。
+// 検索欄に初めて触れたときに、CDN から辞書(gzip で約17.8MB)を読み込む。
+// 読み込めなくても、文字の一致だけで候補を出す(エラーは画面に出さない)。
+const KUROMOJI_BASE = "https://cdn.jsdelivr.net/npm/@patdx/kuromoji@1.0.4/";
+const readerStatus = document.getElementById("proto-reading");
+let tokenizer = null;
+let readerState = "idle"; // idle / loading / ready / failed
+let onReaderReady = null; // 読めるようになったら、いまの候補を出し直す
+const readingCache = new Map();
+
+const setReaderStatus = (text) => { readerStatus.textContent = `読み: ${text}`; };
+
+function loadReader() {
+  if (readerState !== "idle") return;
+  readerState = "loading";
+  setReaderStatus("読み込み中…");
+  const started = performance.now();
+  let bytes = 0; // 辞書として受け取った、圧縮のままの大きさ
+
+  const loader = {
+    async loadArrayBuffer(url) {
+      const name = url.split("/").pop();
+      let response = await fetch(`${KUROMOJI_BASE}dict/${name}`);
+      if (!response.ok && !name.endsWith(".gz")) response = await fetch(`${KUROMOJI_BASE}dict/${name}.gz`);
+      if (!response.ok) throw new Error(`${name}: ${response.status}`);
+      const buffer = await response.arrayBuffer();
+      bytes += buffer.byteLength;
+      const head = new Uint8Array(buffer, 0, 2);
+      if (head[0] !== 0x1f || head[1] !== 0x8b) return buffer; // gzip ではない
+      return new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    },
+  };
+
+  import(`${KUROMOJI_BASE}build/index.mjs`)
+    .then((module) => new (module.TokenizerBuilder ?? module.default.TokenizerBuilder)({ loader }).build())
+    .then((built) => {
+      tokenizer = built;
+      readerState = "ready";
+      const seconds = ((performance.now() - started) / 1000).toFixed(1);
+      setReaderStatus(`読み込み完了(${seconds}秒、辞書 ${(bytes / 1024 / 1024).toFixed(1)}MB)`);
+      console.info(`kuromoji: ${seconds}秒、辞書 ${bytes} バイト(圧縮のまま)`);
+      if (onReaderReady) onReaderReady();
+    })
+    .catch((error) => {
+      readerState = "failed";
+      setReaderStatus("読み込めませんでした(文字の一致だけで候補を出します)");
+      console.warn("kuromoji を読み込めませんでした", error);
+    });
+}
+
+// 漢字の読み(カタカナ)。読めないときは、元の文字のまま。
+function readingOf(text) {
+  if (!tokenizer) return "";
+  if (!readingCache.has(text)) {
+    let reading = "";
+    try {
+      reading = tokenizer.tokenize(text)
+        .map((token) => (token.reading && token.reading !== "*" ? token.reading : token.surface_form)).join("");
+    } catch (error) {
+      console.warn("読みを調べられませんでした", error);
+    }
+    readingCache.set(text, reading);
+  }
+  return readingCache.get(text);
+}
+
+// 候補の一致に使う文字の正規化。検索の normalize と違い、小書きの文字(ゃ・っ)は、大きい文字と区別する。
+const suggestKey = (text) => Array.from(text, (char) => char.normalize("NFKC")).join("")
+  .toLowerCase()
+  .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+// 入力した言葉の候補(最大8件)。複数の言葉を入れているときは、最後の言葉の候補。
+function suggestions(input) {
+  const word = input.trim().split(/[\s　]+/).pop();
+  if (!word) return [];
+  const query = suggestKey(word);
+  // 漢字を入れたときは、その読みでも探す(「生姜」で、ひらがなの「しょうが」も出す)
+  const queries = [query];
+  if (tokenizer) {
+    const reading = suggestKey(readingOf(word));
+    if (reading && reading !== query) queries.push(reading);
+  }
+
+  const names = new Map(); // 名前 → 種類(同じ名前は、レシピ名を優先して1つ)
+  for (const recipe of data.recipes) names.set(recipe.name, "");
+  for (const recipe of data.recipes) {
+    for (const item of recipe.ingredients) if (!names.has(item.name)) names.set(item.name, "材料");
+  }
+
+  const found = [];
+  for (const [text, kind] of names) {
+    const keys = [suggestKey(text)];
+    if (tokenizer) keys.push(suggestKey(readingOf(text)));
+    if (keys.some((key) => queries.some((q) => key.startsWith(q)))) found.push({ text, kind, rank: 0 });
+    else if (keys.some((key) => queries.some((q) => key.includes(q)))) found.push({ text, kind, rank: 1 });
+  }
+  return found
+    .sort((a, b) => a.rank - b.rank || length(a.text) - length(b.text) || a.text.localeCompare(b.text, "ja"))
+    .slice(0, 8);
 }
 
 // ---------- S-01 一覧 ----------
@@ -438,15 +616,21 @@ function newLink() {
 
 function renderList() {
   const results = h("div");
+  const count = h("p", { className: "count", "aria-live": "polite" });
 
   // 検索や絞り込みの結果は、行を順番にふわっと出す。しおりの切り替えでは出さない。
   const update = (animate = true) => {
     if (data.recipes.length === 0) {
+      count.textContent = "";
       results.replaceChildren(h("div", { className: "state" },
         h("p", { textContent: "レシピがまだありません" }), newLink()));
       return;
     }
     const found = searchRecipes();
+    const query = filters.query.trim();
+    if (query) count.textContent = `「${query}」で ${found.length}件`;
+    else if (filters.category || filters.favoriteOnly) count.textContent = `絞り込み: ${found.length}件`;
+    else count.textContent = `全部で ${found.length}件`;
     if (found.length === 0) {
       results.replaceChildren(h("p", { className: "state", textContent: "条件に合うレシピはありません" }));
       return;
@@ -469,9 +653,87 @@ function renderList() {
   };
 
   const searchInput = h("input", {
-    type: "search", value: filters.query, maxLength: 100,
+    type: "search", value: filters.query, maxLength: 100, autocomplete: "off",
     placeholder: "レシピ名・材料名で検索", "aria-label": "レシピ名・材料名で検索",
+    role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "suggestions",
   });
+
+  // 検索欄の [×]。言葉が入っているときだけ表示し、押すと検索を解除する。
+  const clear = h("button", {
+    type: "button", className: "clear", textContent: "×", title: "検索を解除", "aria-label": "検索を解除",
+    hidden: searchInput.value === "",
+    onclick: () => {
+      searchInput.value = "";
+      filters.query = "";
+      clear.hidden = true;
+      update();
+      searchInput.focus();
+    },
+  });
+  searchInput.addEventListener("input", () => {
+    clear.hidden = searchInput.value === "";
+    // 空(空白だけも含む)になったら、[検索] を待たずに、検索を解除して全件に戻す
+    if (searchInput.value.trim() === "" && filters.query !== "") {
+      filters.query = "";
+      update();
+    }
+  });
+
+  // 入力候補(F-12)。入力の途中(変換の確定前も)に出す。
+  const box = h("ul", { className: "suggestions", id: "suggestions", role: "listbox", "aria-label": "検索の候補", hidden: true });
+  let items = [];
+  let active = -1; // ↑ ↓ で選んでいる候補(選んでいなければ -1)
+
+  const close = () => {
+    items = [];
+    active = -1;
+    box.hidden = true;
+    box.replaceChildren();
+    searchInput.setAttribute("aria-expanded", "false");
+    searchInput.removeAttribute("aria-activedescendant");
+  };
+  const highlight = (index) => {
+    active = index;
+    [...box.children].forEach((li, i) => {
+      li.classList.toggle("active", i === index);
+      li.setAttribute("aria-selected", String(i === index));
+    });
+    searchInput.setAttribute("aria-activedescendant", box.children[index].id);
+  };
+  const choose = (item) => {
+    searchInput.value = item.text;
+    filters.query = item.text;
+    clear.hidden = false;
+    close();
+    update();
+  };
+  const refresh = () => {
+    items = suggestions(searchInput.value);
+    active = -1;
+    if (items.length === 0) return close();
+    box.replaceChildren(...items.map((item, index) => h("li", {
+      id: `suggestion-${index}`, role: "option", "aria-selected": "false",
+      // mousedown で選ぶ(検索欄から、フォーカスを外さないため)
+      onmousedown: (event) => { event.preventDefault(); choose(item); },
+    }, item.text, item.kind ? h("span", { className: "kind", textContent: `(${item.kind})` }) : null)));
+    box.hidden = false;
+    searchInput.setAttribute("aria-expanded", "true");
+  };
+
+  searchInput.addEventListener("focus", loadReader);
+  searchInput.addEventListener("input", refresh);
+  searchInput.addEventListener("blur", close);
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.isComposing) return; // 変換中のキーは、日本語の入力の操作に使う
+    if (event.key === "Escape" && items.length) { event.preventDefault(); close(); return; } // 検索欄の文字は消さない
+    if (items.length === 0) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); highlight((active + 1) % items.length); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); highlight(active <= 0 ? items.length - 1 : active - 1); }
+    else if (event.key === "Enter" && active >= 0) { event.preventDefault(); choose(items[active]); }
+  });
+  onReaderReady = () => {
+    if (searchInput.isConnected && document.activeElement === searchInput) refresh();
+  };
 
   const category = h("select", {
     onchange: (event) => { filters.category = event.target.value; update(); },
@@ -479,20 +741,32 @@ function renderList() {
     ...CATEGORIES.map((name) => h("option", { value: name, textContent: withIcon(name) })));
   category.value = filters.category;
 
+  const sort = h("select", {
+    onchange: (event) => { filters.sort = event.target.value; update(); },
+  }, ...SORTS.map(([value, label]) => h("option", { value, textContent: label })));
+  sort.value = filters.sort;
+
   show(
-    h("div", { className: "page-head" }, h("h1", { textContent: "レシピ管理" }), newLink()),
+    h("div", { className: "page-head" }, h("h1", { textContent: "レシピ管理" }),
+      h("div", { className: "actions" },
+        h("button", {
+          type: "button", textContent: "書き出し", disabled: data.recipes.length === 0,
+          title: "全レシピを JSON ファイルとして保存", onclick: exportRecipes,
+        }),
+        newLink())),
     h("form", {
       className: "search",
       onsubmit: (event) => { event.preventDefault(); filters.query = searchInput.value; update(); },
-    }, searchInput, h("button", { type: "submit", textContent: "検索" })),
+    }, h("div", { className: "search-box" }, searchInput, clear, box), h("button", { type: "submit", textContent: "検索" })),
     h("div", { className: "filters" },
       h("label", {}, "カテゴリ ", category),
       h("label", {},
         h("input", {
           type: "checkbox", checked: filters.favoriteOnly,
           onchange: (event) => { filters.favoriteOnly = event.target.checked; update(); },
-        }), " お気に入りのみ")),
-    results);
+        }), " お気に入りのみ"),
+      h("label", {}, "並び ", sort)),
+    count, results);
   update();
 }
 
@@ -500,7 +774,7 @@ function renderList() {
 
 function ingredientText(item) {
   const parts = [item.name];
-  if (item.quantity !== null) parts.push(`${item.quantity} ${item.unit}`);
+  if (item.quantity !== null) parts.push(`${formatQuantity(item.quantity)} ${item.unit}`);
   else if (item.unit) parts.push(item.unit);
   if (item.grams !== null) parts.push(`(約${item.grams}g)`);
   return parts.join("  ");
@@ -516,42 +790,92 @@ function renderDetail(recipe) {
   const remove = () => ask("このレシピを削除しますか?", () => {
     showAlert("");
     const ok = commit((next) => { next.recipes = next.recipes.filter((r) => r.id !== recipe.id); });
-    if (ok) location.hash = "#/";
-    else showAlert("操作できませんでした");
+    if (ok) {
+      pendingNotice = "削除しました";
+      location.hash = "#/";
+    } else {
+      showAlert("操作できませんでした");
+    }
   });
+
+  // 料理中の「済み」の印。押すたびに切り替える。保存はしない(画面を移ると、元に戻る)。
+  const checkable = (text) => {
+    const li = h("li", { className: "checkable", textContent: text, tabIndex: 0, "aria-pressed": "false" });
+    const toggle = () => {
+      const done = li.classList.toggle("done");
+      li.setAttribute("aria-pressed", String(done));
+    };
+    li.addEventListener("click", toggle);
+    li.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
+    });
+    return li;
+  };
+  const hint = () => h("span", { className: "hint", textContent: "押すと、済みの印を付けられます" });
 
   show(
     h("div", { className: "page-head" },
       h("a", { href: "#/", textContent: "← 一覧へ戻る" }),
       h("div", { className: "actions" },
         h("a", { className: "button", href: `#/recipes/edit?id=${recipe.id}`, textContent: "編集" }),
+        h("a", { className: "button", href: `#/recipes/new?from=${recipe.id}`, textContent: "複製" }),
         h("button", { type: "button", className: "danger", textContent: "削除", onclick: remove }))),
     h("article", { className: "card" },
       h("div", { className: "page-head" },
         h("h1", {},
           h("span", { className: "cat-icon", textContent: recipeIcon(recipe), "aria-hidden": "true" }),
           recipe.name),
-        starButton(recipe, route)),
+        starButton(recipe, render)),
       h("p", { className: "meta", textContent: meta }),
       recipe.description ? h("p", { className: "description", textContent: recipe.description }) : null,
       h("div", { className: "columns" },
-        h("section", {}, h("h2", { textContent: "材料" }),
-          h("ul", {}, ...recipe.ingredients.map((i) => h("li", { textContent: ingredientText(i) })))),
-        h("section", {}, h("h2", { textContent: "手順" }),
-          h("ol", {}, ...recipe.steps.map((body) => h("li", { textContent: body })))))));
+        h("section", {}, h("h2", {}, "材料", hint()),
+          h("ul", {}, ...recipe.ingredients.map((i) => checkable(ingredientText(i))))),
+        h("section", {}, h("h2", {}, "手順", hint()),
+          h("ol", {}, ...recipe.steps.map((body) => checkable(body)))))));
 }
 
 // ---------- S-03 登録 / S-04 編集 ----------
 
 const length = (text) => Array.from(text).length;
 
+// 「1/2」や「1 1/2」を数にする。この形でなければ undefined、分母が0なら NaN。
+function parseFraction(value) {
+  const match = value.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+  if (!match) return undefined;
+  const [, whole = "0", numerator, denominator] = match;
+  if (Number(denominator) === 0) return NaN;
+  return Number(whole) + Number(numerator) / Number(denominator);
+}
+
 // 空なら null。範囲や小数の桁が合わなければ undefined。
-function parseNumber(text, { min, max, decimals }) {
-  const value = text.trim();
+// fractions が true なら、分数(1/2、1 1/2)も受け付け、小数第2位までに丸める。
+// 全角の数字や空白、「½」なども、半角にそろえてから調べる。
+function parseNumber(text, { min, max, decimals, fractions }) {
+  const value = text.normalize("NFKC").replace(/⁄/g, "/").trim();
   if (value === "") return null;
+  if (fractions) {
+    const fraction = parseFraction(value);
+    if (fraction !== undefined) {
+      const rounded = Math.round(fraction * 100) / 100;
+      return Number.isFinite(rounded) && rounded >= min && rounded <= max ? rounded : undefined;
+    }
+  }
   const pattern = decimals ? new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`) : /^\d+$/;
   const number = Number(value);
   return pattern.test(value) && number >= min && number <= max ? number : undefined;
+}
+
+// 数量を表示する形にする。1/4、1/3、1/2、2/3、3/4 に近い小数は、分数で表す(例: 1.5 → 1 1/2)。
+function formatQuantity(quantity) {
+  if (quantity === null || quantity === undefined) return "";
+  const whole = Math.floor(quantity);
+  const rest = quantity - whole;
+  if (rest < 0.005) return String(whole);
+  const fractions = [[1 / 4, "1/4"], [1 / 3, "1/3"], [1 / 2, "1/2"], [2 / 3, "2/3"], [3 / 4, "3/4"]];
+  const near = fractions.find(([value]) => Math.abs(rest - value) < 0.006);
+  if (!near) return String(quantity);
+  return whole > 0 ? `${whole} ${near[1]}` : near[1];
 }
 
 function validate(input) {
@@ -579,8 +903,8 @@ function validate(input) {
       const key = `ingredients.${index}`;
       const item = {
         name: text(`${key}.name`, row.name, 100, "材料名", true),
-        quantity: number(`${key}.quantity`, row.quantity, { min: 0.01, max: 99999.99, decimals: 2 },
-          "数量は0より大きく99999.99まで(小数は2桁まで)です"),
+        quantity: number(`${key}.quantity`, row.quantity, { min: 0.01, max: 99999.99, decimals: 2, fractions: true },
+          "数量は、0.5・1/2・1 1/2 のように入力してください(0より大きく99999.99まで。小数は2桁まで)"),
         unit: row.unit || null,
         grams: number(`${key}.grams`, row.grams, { min: 0.1, max: 999999.9, decimals: 1 },
           "目安は0より大きく999999.9まで(小数は1桁まで)です"),
@@ -691,7 +1015,7 @@ function rowTools() {
 
 function ingredientRow(value = {}) {
   const name = h("input", { type: "text", value: value.name ?? "", "aria-label": "材料名" });
-  const quantity = h("input", { type: "text", inputMode: "decimal", value: value.quantity ?? "", "aria-label": "数量" });
+  const quantity = h("input", { type: "text", inputMode: "decimal", value: formatQuantity(value.quantity), "aria-label": "数量" });
   const unit = h("select", { "aria-label": "単位" },
     h("option", { value: "", textContent: "単位" }),
     ...UNITS.map((u) => h("option", { value: u, textContent: u })));
@@ -739,20 +1063,28 @@ function field(label, control, name, required) {
     errorBox(name));
 }
 
-function renderForm(recipe) {
-  const isEdit = Boolean(recipe);
-  const backTo = isEdit ? `#/recipes/detail?id=${recipe.id}` : "#/";
+// 複製のときの名前。末尾に「(コピー)」を付け、100文字を超えるときは、元の名前を後ろから削る。
+function copyName(name) {
+  const suffix = "(コピー)";
+  return Array.from(name).slice(0, 100 - suffix.length).join("") + suffix;
+}
 
-  const name = h("input", { type: "text", value: recipe?.name ?? "" });
+// recipe: 編集するレシピ。source: 複製のもとになるレシピ(登録の画面だけ)。
+function renderForm(recipe, source) {
+  const isEdit = Boolean(recipe);
+  const base = recipe ?? source; // 入力欄に最初から入れる内容(なければ、空)
+  const backTo = base ? `#/recipes/detail?id=${base.id}` : "#/";
+
+  const name = h("input", { type: "text", value: source ? copyName(source.name) : recipe?.name ?? "" });
   const category = h("select", {},
     h("option", { value: "", textContent: "選んでください" }),
     ...CATEGORIES.map((c) => h("option", { value: c, textContent: withIcon(c) })));
-  category.value = recipe?.category ?? "";
-  const description = h("textarea", { rows: 3, value: recipe?.description ?? "" });
-  const cookMinutes = h("input", { type: "text", inputMode: "numeric", value: recipe?.cookMinutes ?? "" });
-  const servings = h("input", { type: "text", inputMode: "numeric", value: recipe?.servings ?? "" });
-  const ingredients = rowList(ingredientRow, recipe?.ingredients ?? [], "+ 材料を追加");
-  const steps = rowList(stepRow, recipe?.steps ?? [], "+ 手順を追加");
+  category.value = base?.category ?? "";
+  const description = h("textarea", { rows: 3, value: base?.description ?? "" });
+  const cookMinutes = h("input", { type: "text", inputMode: "numeric", value: base?.cookMinutes ?? "" });
+  const servings = h("input", { type: "text", inputMode: "numeric", value: base?.servings ?? "" });
+  const ingredients = rowList(ingredientRow, base?.ingredients ?? [], "+ 材料を追加");
+  const steps = rowList(stepRow, base?.steps ?? [], "+ 手順を追加");
   const save = h("button", { type: "submit", className: "primary", textContent: "保存" });
 
   const submit = (event) => {
@@ -791,6 +1123,8 @@ function renderForm(recipe) {
         }
       });
       if (ok) {
+        leaveGuard = null; // 保存できたので、離れるときの確認は出さない
+        pendingNotice = isEdit ? "保存しました" : "登録しました";
         location.hash = `#/recipes/detail?id=${id}`;
       } else {
         save.disabled = false;
@@ -816,11 +1150,33 @@ function renderForm(recipe) {
       h("span", { className: "label" }, "手順", h("span", { className: "required", textContent: "必須" })),
       steps.list, steps.add),
     h("div", { className: "actions" },
-      h("a", { className: "button", href: backTo, textContent: "キャンセル" }),
+      // キャンセルは、自分で破棄を選んだ操作なので、確認しない
+      h("a", { className: "button", href: backTo, textContent: "キャンセル", onclick: () => { leaveGuard = null; } }),
       save));
 
+  // 開いた直後の内容と比べて、変わっていれば、画面を離れるときに確認する
+  const snapshot = () => JSON.stringify([
+    name.value, category.value, description.value, cookMinutes.value, servings.value,
+    [...ingredients.list.children].map((row) => row.values()),
+    [...steps.list.children].map((row) => row.values()),
+  ]);
+  const opened = snapshot();
+  leaveGuard = () => snapshot() !== opened;
+
+  // 文字の入力欄で Enter を押しても保存せず、次の入力欄へ移る(手順の欄は、改行のまま)。
+  // 日本語の変換を確定する Enter(isComposing)は、そのまま通す。
+  form.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing || event.target.tagName !== "INPUT") return;
+    event.preventDefault();
+    const fields = [...form.querySelectorAll("input, select, textarea")].filter((el) => !el.disabled);
+    const next = fields[fields.indexOf(event.target) + 1];
+    if (next) next.focus();
+  });
+
   show(h("div", { className: "page-head" },
-    h("h1", { textContent: isEdit ? "レシピの編集" : "レシピの登録" })), form);
+    h("h1", { textContent: isEdit ? "レシピの編集" : "レシピの登録" })),
+    source ? h("p", { className: "copy-note", textContent: `「${source.name}」をもとに登録します` }) : null,
+    form);
 }
 
 // ---------- 画面の切り替え ----------
@@ -837,28 +1193,75 @@ function renderOffline() {
     h("button", { type: "button", textContent: "再読み込み", onclick: route })));
 }
 
+// 画面を読み込んで表示する。「読み込みを遅くする」のときは、「読み込み中…」を先に出す。
+let routeCount = 0;
 function route() {
   showAlert("");
+  hideNotice(); // 前の画面のお知らせは、持ち越さない
   const [path, query = ""] = location.hash.slice(1).split("?");
+  // 新規の登録の画面は、読み込む内容がない(複製は、元のレシピを読み込む)
+  const loads = path !== "/recipes/new" || new URLSearchParams(query).has("from");
+  if (!slowCheck.checked || !loads) return render();
 
-  if (path === "/recipes/new") return renderForm();
+  const mine = ++routeCount;
+  show(h("p", { className: "state", textContent: "読み込み中…" }));
+  setTimeout(() => {
+    if (mine !== routeCount) return; // 待つ間に、別の画面へ移った
+    enterNext = true;
+    render();
+  }, 1500);
+}
+
+function render() {
+  routeCount++;
+  leaveGuard = null; // 登録・編集の画面が、自分で付け直す
+  dispatch();
+  flushNotice();
+}
+
+function dispatch() {
+  const [path, query = ""] = location.hash.slice(1).split("?");
+  const params = new URLSearchParams(query);
+
+  if (path === "/recipes/new") {
+    if (!params.has("from")) return renderForm();
+    const source = findRecipe(params.get("from"));
+    return source ? renderForm(null, source) : renderNotFound();
+  }
   if (offlineCheck.checked) return renderOffline();
 
   if (path === "/recipes/detail" || path === "/recipes/edit") {
-    const id = new URLSearchParams(query).get("id");
-    const recipe = data.recipes.find((r) => String(r.id) === id);
+    const recipe = findRecipe(params.get("id"));
     if (!recipe) return renderNotFound();
     return path === "/recipes/detail" ? renderDetail(recipe) : renderForm(recipe);
   }
   return renderList();
 }
 
-// 画面を移るときは、いまの画面をすっと消してから、次の画面をふわっと出す
+const findRecipe = (id) => data.recipes.find((r) => String(r.id) === id);
+
+// 画面を移るときは、いまの画面をすっと消してから、次の画面をふわっと出す。
+// 入力を変えた登録・編集の画面からは、確認してから移る。
+let currentUrl = location.pathname + location.search + location.hash;
 window.addEventListener("hashchange", () => {
+  const target = location.hash;
+  if (leaveGuard && leaveGuard()) {
+    // いったん元の画面と URL に戻して、確認する(ブラウザの「戻る」も、ここで止まる)
+    history.replaceState(null, "", currentUrl);
+    ask("入力した内容は保存されていません。このまま移動しますか?",
+      () => { leaveGuard = null; location.hash = target; }, "移動する", "とどまる");
+    return;
+  }
+  currentUrl = location.pathname + location.search + location.hash;
   const go = () => { enterNext = true; route(); window.scrollTo(0, 0); };
   if (!canAnimate() || !app.firstChild) return go();
   gsap.killTweensOf(app);
   gsap.to(app, { opacity: 0, y: -6, duration: 0.12, ease: "power1.in", onComplete: go });
+});
+
+// タブを閉じる・再読み込みのときは、ブラウザ標準の確認を出す(文言はブラウザが決める)
+window.addEventListener("beforeunload", (event) => {
+  if (leaveGuard && leaveGuard()) event.preventDefault();
 });
 
 offlineCheck.addEventListener("change", () => {
@@ -870,7 +1273,8 @@ document.getElementById("proto-reset").addEventListener("click", () => {
   ask("入力した内容を消して、見本データに戻しますか?", () => {
     localStorage.removeItem(STORAGE_KEY);
     data = sampleData();
-    Object.assign(filters, { query: "", category: "", favoriteOnly: false });
+    leaveGuard = null;
+    Object.assign(filters, { query: "", category: "", favoriteOnly: false, sort: "newest" });
     if (location.hash && location.hash !== "#/") location.hash = "#/";
     else route();
   });

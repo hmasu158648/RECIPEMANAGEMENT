@@ -90,6 +90,22 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   text-align: center;
 }
 
+/* 成功のお知らせ(3秒で消える) */
+.notice {
+  padding: 10px 16px;
+  background: #e6f4ea;
+  border-bottom: 1px solid #1e7a3c;
+  color: #1e7a3c;
+  text-align: center;
+}
+
+/* 詳細の「済み」の印(取り消し線と薄い色の両方で示す) */
+.columns li.checkable { cursor: pointer; }
+.columns li.checkable:hover { background: var(--accent-soft); }
+.columns li.done { text-decoration: line-through; opacity: 0.5; }
+.hint { margin-left: 12px; color: var(--muted); font-size: 0.8rem; font-weight: normal; }
+.copy-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+
 /* 画面の見出しの行 */
 .page-head {
   display: flex;
@@ -103,7 +119,38 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* 一覧 */
 .search { display: flex; gap: 8px; margin-bottom: 8px; }
-.search input { flex: 1; }
+.search-box { position: relative; flex: 1; }
+.search-box input { width: 100%; padding-right: 36px; }
+input[type="search"]::-webkit-search-cancel-button { display: none; } /* ブラウザ標準の × は消して、自前の × を使う */
+.clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  padding: 2px 8px;
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+/* 入力候補(検索欄の下に重ねる) */
+.suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.suggestions li { padding: 6px 12px; cursor: pointer; }
+.suggestions li:hover, .suggestions li.active { background: var(--accent-soft); }
+.suggestions .kind { margin-left: 8px; color: var(--muted); font-size: 0.85rem; }
+.count { margin: 0 0 8px; color: var(--muted); font-size: 0.9rem; }
 .filters { display: flex; gap: 24px; align-items: center; margin-bottom: 16px; }
 
 .recipe-list {

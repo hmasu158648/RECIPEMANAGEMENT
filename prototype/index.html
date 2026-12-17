@@ -11,8 +11,13 @@
     <strong>プロトタイプ</strong>
     <span>データはこのブラウザの中だけに保存します。</span>
     <label><input type="checkbox" id="proto-offline"> 接続エラーを再現する</label>
+    <label><input type="checkbox" id="proto-slow"> 読み込みを遅くする</label>
+    <span id="proto-reading">読み: 未読み込み(検索欄に触れると読み込みます)</span>
     <button type="button" id="proto-reset">見本データに戻す</button>
   </aside>
+
+  <!-- 登録・保存・削除に成功したときのお知らせ(3秒で消える) -->
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
   <!-- 保存や操作に失敗したときのメッセージ -->
   <div id="alert" class="alert" role="alert" hidden></div>
