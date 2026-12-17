@@ -17,6 +17,14 @@ class RecipeNotFoundError(Exception):
     """指定した番号のレシピがない。"""
 
 
+class InputError(Exception):
+    """DB を調べて分かった入力の誤り(例: 登録されていないカテゴリ)。"""
+
+    def __init__(self, field: str, message: str):
+        self.field = field
+        self.message = message
+
+
 def _field(location: tuple) -> str:
     # ("body", "ingredients", 0, "quantity") -> "ingredients.0.quantity"
     return ".".join(str(part) for part in location[1:])
@@ -42,6 +50,12 @@ async def handle_not_found(request: Request, exc: RecipeNotFoundError) -> JSONRe
     return JSONResponse(status_code=404, content={"message": NOT_FOUND_MESSAGE})
 
 
+async def handle_input_error(request: Request, exc: InputError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422, content={"errors": [{"field": exc.field, "message": exc.message}]}
+    )
+
+
 async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
     # 詳しい内容はログにだけ残す
     logger.exception("想定外のエラー")
@@ -51,4 +65,5 @@ async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
 def install(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(RecipeNotFoundError, handle_not_found)
+    app.add_exception_handler(InputError, handle_input_error)
     app.add_exception_handler(Exception, handle_unexpected)
