@@ -1,0 +1,445 @@
+"use client";
+
+// 登録(S-03)と編集(S-04)で共通の入力フォーム(docs/requirements/screens.md の5章)。
+// 保存の通信と、保存後の移動は、呼び出し側が受け持つ(onSubmit)。
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useApp } from "@/components/app-provider";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ApiError } from "@/lib/api";
+import { withIcon } from "@/lib/category";
+import {
+  applyApiErrors,
+  MAX_ROWS,
+  newIngredientRow,
+  newStepRow,
+  UNITS,
+  UNITS_WITHOUT_QUANTITY,
+  validateForm,
+  type FormState,
+  type IngredientField,
+  type IngredientRow,
+  type TopField,
+} from "@/lib/recipe-form";
+import type { Category, RecipeInput } from "@/lib/types";
+
+type Props = {
+  heading: string;
+  /** 見出しの下に出す小さな説明(複製のとき用) */
+  note?: string;
+  initial: FormState;
+  categories: Category[];
+  cancelHref: string;
+  /** 保存の通信。失敗したときは ApiError を投げる */
+  onSubmit: (input: RecipeInput) => Promise<void>;
+};
+
+const NO_UNIT = "none";
+
+// ---------- 行の並べ替え(材料と手順で共通) ----------
+
+function insertAfter<T>(rows: T[], index: number, row: T): T[] {
+  return [...rows.slice(0, index + 1), row, ...rows.slice(index + 1)];
+}
+function swap<T>(rows: T[], a: number, b: number): T[] {
+  const next = [...rows];
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
+}
+
+export function RecipeForm({ heading, note, initial, categories, cancelHref, onSubmit }: Props) {
+  const { showAlert } = useApp();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [form, setForm] = useState<FormState>(initial);
+  const [saving, setSaving] = useState(false);
+  // 行を動かしたあとに、フォーカスを置く場所(描画のあとで、探して合わせる)
+  const pendingFocus = useRef<{ selector: string; fallback?: string } | null>(null);
+
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    if (!pending) return;
+    pendingFocus.current = null;
+    const root = formRef.current;
+    let target = root?.querySelector<HTMLElement>(pending.selector) ?? null;
+    if (target instanceof HTMLButtonElement && target.disabled && pending.fallback) {
+      target = root?.querySelector<HTMLElement>(pending.fallback) ?? target;
+    }
+    target?.focus();
+  });
+
+  const set = <K extends "name" | "description" | "cookMinutes" | "servings">(key: K, value: string) =>
+    setForm((f) => ({ ...f, [key]: value, errors: { ...f.errors, [key]: undefined } }));
+
+  const setIngredient = (key: number, patch: Partial<IngredientRow>, cleared: IngredientField[]) =>
+    setForm((f) => ({
+      ...f,
+      ingredients: f.ingredients.map((row) =>
+        row.key === key
+          ? { ...row, ...patch, errors: { ...row.errors, ...Object.fromEntries(cleared.map((c) => [c, undefined])) } }
+          : row,
+      ),
+    }));
+
+  const setStep = (key: number, body: string) =>
+    setForm((f) => ({
+      ...f,
+      steps: f.steps.map((row) => (row.key === key ? { ...row, body, error: undefined } : row)),
+    }));
+
+  /** 文字の入力欄の Enter は保存せず、次の入力欄へ移る(複数行の欄は改行) */
+  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    const target = event.target as HTMLElement;
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    if (!(target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    const fields = Array.from(
+      formRef.current?.querySelectorAll<HTMLElement>("input:not([disabled]), textarea:not([disabled]), button[role=combobox]:not([disabled])") ?? [],
+    );
+    fields[fields.indexOf(target) + 1]?.focus();
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    showAlert("");
+    const { form: checked, input } = validateForm(form);
+    setForm(checked);
+    if (!input) {
+      // 最初のエラーの欄へ移る
+      requestAnimationFrame(() =>
+        formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(),
+      );
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSubmit(input);
+    } catch (error) {
+      setSaving(false);
+      if (error instanceof ApiError && error.kind === "invalid") {
+        const applied = applyApiErrors(checked, error.fieldErrors);
+        setForm(applied.form);
+        if (!applied.allShown) showAlert("保存できませんでした");
+      } else if (error instanceof ApiError && error.kind === "network") {
+        // 応答がないときは、サーバー側では登録できている可能性がある
+        showAlert("保存できませんでした。一覧を確認してから、もう一度保存してください");
+      } else {
+        showAlert("保存できませんでした");
+      }
+    }
+  }
+
+  const categoryItems = categories.map((c) => ({ value: String(c.id), label: withIcon(c.name) }));
+  const unitItems = [{ value: NO_UNIT, label: "単位" }, ...UNITS.map((u) => ({ value: u, label: u }))];
+  const canAdd = (rows: unknown[]) => rows.length < MAX_ROWS;
+
+  return (
+    <form ref={formRef} onSubmit={submit} onKeyDown={onKeyDown} noValidate>
+      <h1 className="text-2xl font-bold">{heading}</h1>
+      {note && <p className="mt-1 text-sm text-muted-foreground">{note}</p>}
+
+      <div className="mt-6 space-y-4">
+        <Field label="レシピ名(必須)" error={form.errors.name} id="name">
+          <Input
+            id="name"
+            value={form.name}
+            aria-invalid={!!form.errors.name}
+            onChange={(e) => set("name", e.target.value)}
+          />
+        </Field>
+
+        <Field label="カテゴリ(必須)" error={form.errors.category} id="category">
+          <Select
+            items={categoryItems}
+            value={form.categoryId === "" ? null : form.categoryId}
+            onValueChange={(value) =>
+              setForm((f) => ({ ...f, categoryId: value ?? "", errors: { ...f.errors, category: undefined } }))
+            }
+          >
+            <SelectTrigger id="category" className="w-48" aria-invalid={!!form.errors.category}>
+              <SelectValue placeholder="選んでください" />
+            </SelectTrigger>
+            <SelectContent>
+              {categoryItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+
+        <Field label="説明" error={form.errors.description} id="description">
+          <textarea
+            id="description"
+            rows={3}
+            value={form.description}
+            aria-invalid={!!form.errors.description}
+            onChange={(e) => set("description", e.target.value)}
+            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+          />
+        </Field>
+
+        <div className="flex gap-6">
+          <Field label="調理時間(分)" error={form.errors.cookMinutes} id="cookMinutes">
+            <Input
+              id="cookMinutes"
+              inputMode="numeric"
+              className="w-28"
+              value={form.cookMinutes}
+              aria-invalid={!!form.errors.cookMinutes}
+              onChange={(e) => set("cookMinutes", e.target.value)}
+            />
+          </Field>
+          <Field label="人数(人分)" error={form.errors.servings} id="servings">
+            <Input
+              id="servings"
+              inputMode="numeric"
+              className="w-28"
+              value={form.servings}
+              aria-invalid={!!form.errors.servings}
+              onChange={(e) => set("servings", e.target.value)}
+            />
+          </Field>
+        </div>
+      </div>
+
+      <section className="mt-8">
+        <h2 className="mb-2 text-lg font-bold">材料(必須)</h2>
+        <div className="space-y-2">
+          {form.ingredients.map((row, index) => {
+            const hasNoQuantityUnit = UNITS_WITHOUT_QUANTITY.includes(row.unit);
+            return (
+              <div key={row.key} data-row-key={`i${row.key}`}>
+                <div className="flex items-start gap-2">
+                  <div className="flex-1">
+                    <Input
+                      aria-label={`材料${index + 1}の名前`}
+                      placeholder="材料名"
+                      value={row.name}
+                      aria-invalid={!!row.errors.name}
+                      onChange={(e) => setIngredient(row.key, { name: e.target.value }, ["name"])}
+                    />
+                  </div>
+                  <Input
+                    aria-label={`材料${index + 1}の数量`}
+                    placeholder="数量"
+                    className="w-24"
+                    value={row.quantity}
+                    disabled={hasNoQuantityUnit}
+                    aria-invalid={!!row.errors.quantity}
+                    onChange={(e) =>
+                      setIngredient(row.key, { quantity: e.target.value }, ["quantity", "unit"])
+                    }
+                  />
+                  <Select
+                    items={unitItems}
+                    value={row.unit === "" ? NO_UNIT : row.unit}
+                    onValueChange={(value) => {
+                      const unit = !value || value === NO_UNIT ? "" : value;
+                      // 「少々」「適量」を選んだら、数量を消す
+                      setIngredient(
+                        row.key,
+                        UNITS_WITHOUT_QUANTITY.includes(unit) ? { unit, quantity: "" } : { unit },
+                        ["unit", "quantity"],
+                      );
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={`材料${index + 1}の単位`}
+                      className="w-28"
+                      aria-invalid={!!row.errors.unit}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {unitItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    aria-label={`材料${index + 1}の目安(g)`}
+                    placeholder="目安(g)"
+                    className="w-24"
+                    value={row.grams}
+                    aria-invalid={!!row.errors.grams}
+                    onChange={(e) => setIngredient(row.key, { grams: e.target.value }, ["grams"])}
+                  />
+                  <RowButtons
+                    label={`材料${index + 1}`}
+                    canUp={index > 0}
+                    canDown={index < form.ingredients.length - 1}
+                    canInsert={canAdd(form.ingredients)}
+                    canRemove={form.ingredients.length > 1}
+                    onUp={() => {
+                      pendingFocus.current = { selector: `[data-row-key="i${row.key}"] [data-action=up]`, fallback: `[data-row-key="i${row.key}"] [data-action=down]` };
+                      setForm((f) => ({ ...f, ingredients: swap(f.ingredients, index, index - 1) }));
+                    }}
+                    onDown={() => {
+                      pendingFocus.current = { selector: `[data-row-key="i${row.key}"] [data-action=down]`, fallback: `[data-row-key="i${row.key}"] [data-action=up]` };
+                      setForm((f) => ({ ...f, ingredients: swap(f.ingredients, index, index + 1) }));
+                    }}
+                    onInsert={() => {
+                      const added = newIngredientRow();
+                      pendingFocus.current = { selector: `[data-row-key="i${added.key}"] input` };
+                      setForm((f) => ({ ...f, ingredients: insertAfter(f.ingredients, index, added) }));
+                    }}
+                    onRemove={() =>
+                      setForm((f) => ({ ...f, ingredients: f.ingredients.filter((r) => r.key !== row.key) }))
+                    }
+                  />
+                </div>
+                <RowErrors messages={[row.errors.name, row.errors.quantity, row.errors.unit, row.errors.grams]} />
+              </div>
+            );
+          })}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-2"
+          disabled={!canAdd(form.ingredients)}
+          onClick={() => {
+            const added = newIngredientRow();
+            pendingFocus.current = { selector: `[data-row-key="i${added.key}"] input` };
+            setForm((f) => ({ ...f, ingredients: [...f.ingredients, added] }));
+          }}
+        >
+          + 材料を追加
+        </Button>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-2 text-lg font-bold">手順(必須)</h2>
+        <div className="space-y-2">
+          {form.steps.map((row, index) => (
+            <div key={row.key} data-row-key={`s${row.key}`}>
+              <div className="flex items-start gap-2">
+                <span className="w-8 pt-2 text-right text-sm text-muted-foreground">{index + 1}.</span>
+                <textarea
+                  aria-label={`手順${index + 1}`}
+                  rows={2}
+                  value={row.body}
+                  aria-invalid={!!row.error}
+                  onChange={(e) => setStep(row.key, e.target.value)}
+                  className="flex-1 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+                />
+                <RowButtons
+                  label={`手順${index + 1}`}
+                  canUp={index > 0}
+                  canDown={index < form.steps.length - 1}
+                  canInsert={canAdd(form.steps)}
+                  canRemove={form.steps.length > 1}
+                  onUp={() => {
+                    pendingFocus.current = { selector: `[data-row-key="s${row.key}"] [data-action=up]`, fallback: `[data-row-key="s${row.key}"] [data-action=down]` };
+                    setForm((f) => ({ ...f, steps: swap(f.steps, index, index - 1) }));
+                  }}
+                  onDown={() => {
+                    pendingFocus.current = { selector: `[data-row-key="s${row.key}"] [data-action=down]`, fallback: `[data-row-key="s${row.key}"] [data-action=up]` };
+                    setForm((f) => ({ ...f, steps: swap(f.steps, index, index + 1) }));
+                  }}
+                  onInsert={() => {
+                    const added = newStepRow();
+                    pendingFocus.current = { selector: `[data-row-key="s${added.key}"] textarea` };
+                    setForm((f) => ({ ...f, steps: insertAfter(f.steps, index, added) }));
+                  }}
+                  onRemove={() =>
+                    setForm((f) => ({ ...f, steps: f.steps.filter((r) => r.key !== row.key) }))
+                  }
+                />
+              </div>
+              <div className="pl-10">
+                <RowErrors messages={[row.error]} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-2"
+          disabled={!canAdd(form.steps)}
+          onClick={() => {
+            const added = newStepRow();
+            pendingFocus.current = { selector: `[data-row-key="s${added.key}"] textarea` };
+            setForm((f) => ({ ...f, steps: [...f.steps, added] }));
+          }}
+        >
+          + 手順を追加
+        </Button>
+      </section>
+
+      <div className="mt-8 flex justify-end gap-2">
+        <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
+          キャンセル
+        </Link>
+        <Button type="submit" disabled={saving}>
+          {saving ? "保存中…" : "保存"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Field({ label, error, id, children }: { label: string; error?: string; id: TopField | string; children: ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+        {label}
+      </label>
+      {children}
+      {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+function RowErrors({ messages }: { messages: (string | undefined)[] }) {
+  const shown = messages.filter(Boolean);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-0.5 text-sm text-destructive">
+      {shown.map((message) => (
+        <li key={message}>{message}</li>
+      ))}
+    </ul>
+  );
+}
+
+type RowButtonsProps = {
+  label: string;
+  canUp: boolean;
+  canDown: boolean;
+  canInsert: boolean;
+  canRemove: boolean;
+  onUp: () => void;
+  onDown: () => void;
+  onInsert: () => void;
+  onRemove: () => void;
+};
+
+/** 各行の右の、↑ ↓ ＋ × の4つのボタン */
+function RowButtons(p: RowButtonsProps) {
+  const base = "size-8 px-0";
+  return (
+    <div className="flex gap-1">
+      <Button type="button" variant="outline" className={base} data-action="up" aria-label={`${p.label}を1つ上へ`} title="1つ上へ" disabled={!p.canUp} onClick={p.onUp}>
+        ↑
+      </Button>
+      <Button type="button" variant="outline" className={base} data-action="down" aria-label={`${p.label}を1つ下へ`} title="1つ下へ" disabled={!p.canDown} onClick={p.onDown}>
+        ↓
+      </Button>
+      <Button type="button" variant="outline" className={base} data-action="insert" aria-label={`${p.label}の下に行を追加`} title="下に行を追加" disabled={!p.canInsert} onClick={p.onInsert}>
+        ＋
+      </Button>
+      <Button type="button" variant="outline" className={base} data-action="remove" aria-label={`${p.label}を削除`} title="この行を削除" disabled={!p.canRemove} onClick={p.onRemove}>
+        ×
+      </Button>
+    </div>
+  );
+}

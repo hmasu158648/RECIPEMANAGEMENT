@@ -14,7 +14,7 @@ import { Loading, NotFound, Offline } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { categoryIcon } from "@/lib/category";
-import { formatJst, ingredientText } from "@/lib/format";
+import { formatJst, ingredientText, parseId } from "@/lib/format";
 import type { Recipe } from "@/lib/types";
 
 type View =
@@ -22,11 +22,6 @@ type View =
   | { status: "offline" }
   | { status: "not_found" }
   | { status: "ready"; recipe: Recipe };
-
-/** "12" だけを番号とみなす(空、"abc"、"1.5"、"-3" は、見つからない扱い) */
-function parseId(raw: string | null): number | null {
-  return raw !== null && /^[1-9][0-9]*$/.test(raw) ? Number(raw) : null;
-}
 
 export function RecipeDetail() {
   const id = parseId(useSearchParams().get("id"));
