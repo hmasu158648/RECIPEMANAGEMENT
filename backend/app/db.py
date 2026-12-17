@@ -1,8 +1,11 @@
 """DB への接続。"""
 
+from collections.abc import Iterator
 from functools import lru_cache
 
+from fastapi import Depends
 from sqlalchemy import URL, Engine, create_engine
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
 
@@ -21,3 +24,9 @@ def get_engine() -> Engine:
     )
     # pool_pre_ping: 使う前に接続が生きているかを確かめる
     return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
+
+
+def get_session(engine: Engine = Depends(get_engine)) -> Iterator[Session]:
+    """リクエストごとの DB の作業単位。終わったら必ず閉じる。"""
+    with Session(engine) as session:
+        yield session
