@@ -1,30 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Loading, Offline } from "@/components/states";
+import { api } from "@/lib/api";
+import type { Category } from "@/lib/types";
 
-type Status = "loading" | "ok" | "error";
-
-const MESSAGES: Record<Status, string> = {
-  loading: "読み込み中…",
-  ok: "サーバーに接続できました",
-  error: "サーバーに接続できませんでした。時間をおいて、もう一度お試しください。",
-};
-
-// 開発環境の確認用の画面。レシピの画面は、フェーズ5で作る。
+// 開発環境の確認用の画面。レシピの画面は、フェーズ5の次の PR で作る。
 export default function Home() {
-  const [status, setStatus] = useState<Status>("loading");
+  const [categories, setCategories] = useState<Category[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    // 10秒を超えたら、接続できなかったとみなす(画面仕様の6章)
-    fetch("/api/health", { signal: AbortSignal.timeout(10_000) })
-      .then((response) => setStatus(response.ok ? "ok" : "error"))
-      .catch(() => setStatus("error"));
+  const load = useCallback(() => {
+    setFailed(false);
+    setCategories(null);
+    api.categories().then(setCategories, () => setFailed(true));
   }, []);
 
+  // 初回の読み込み。結果を受け取ったあとで状態を変える(同期的に変えない)
+  useEffect(() => {
+    api.categories().then(setCategories, () => setFailed(true));
+  }, []);
+
+  if (failed) return <Offline onRetry={load} />;
+  if (!categories) return <Loading />;
   return (
-    <main className="mx-auto w-full max-w-3xl p-8">
+    <>
       <h1 className="mb-4 text-2xl font-bold">レシピ管理</h1>
-      <p role="status">{MESSAGES[status]}</p>
-    </main>
+      <p role="status">サーバーに接続できました(カテゴリ {categories.length}件)</p>
+    </>
   );
 }
