@@ -2,22 +2,23 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.5 |
+| 版 | 0.6 |
 | 更新日 | 2026-12-17 |
-| 状態 | 確認済み |
+| 状態 | 確認待ち |
 | 上位文書 | [要件定義書](requirements.md) |
 
 ## 1. 使う技術
-版は、特に書かないものは 2026-12-10 時点です。FastAPI、pydantic-settings、httpx2 と画面の部品は 2026-12-11 に確認しました。確認元と、確認していない項目は、表の下に書きます。実際に使う版は、開発の開始時に設定ファイルで固定します。
+版は、特に書かないものは 2026-12-10 時点です。FastAPI、pydantic-settings、httpx2 と画面の部品は 2026-12-11 に確認しました。確認元と、確認していない項目は、表の下に書きます。実際に使う版は、`package-lock.json`(画面)と `requirements.txt`(API)で固定します。
 
 | 役割 | 技術 | 版 | ひとこと |
 |---|---|---|---|
 | 画面 | Next.js / React | 16.5.1 / 19.3.1 | React のフレームワーク |
 | 画面の言語 | TypeScript | 6.0.3 | 型のある JavaScript |
 | 画面の見た目 | Tailwind CSS / @tailwindcss/turbopack | 4.3.5 / 4.3.5 | CSS をクラス名で書く仕組みと、そのビルド用の部品 |
-| 画面の動き | GSAP | 3.15.1(プロトタイプで使用。本番も、同じ版を固定して使う) | アニメーションの部品。**本番でも使う(決定)**。npm のパッケージとして導入し、ビルドに含める(CDN は使わない)。「動きを減らす」設定のときは動かさない |
+| 画面の動き | GSAP / @gsap/react | 3.15.1 / 2.1.2(2026-12-17 に導入。プロトタイプと同じ GSAP の版) | アニメーションの部品。**本番でも使う(決定)**。npm のパッケージとして導入し、ビルドに含める(CDN は使わない)。「動きを減らす」設定のときは動かさない |
 | コードの検査 | ESLint / eslint-config-next | 10.16.0 / 16.5.1 | 書き方の誤りを見つける(開発のときだけ使う) |
-| 検索の入力候補の読み | @patdx/kuromoji(kuromoji.js のフォーク) | 1.0.4(プロトタイプで試験済み。ライセンスは確認前) | 漢字の読みを調べる(F-12)。辞書を含めて、6章のとおり、自分のサーバーから配る |
+| 画面の部品 | shadcn/ui(`shadcn` CLI 4.24.1、`@base-ui/react` 1.9.0、`class-variance-authority` 0.7.1、`cn` 0.5.2、`lucide-react` 1.94.0、`tw-animate-css` 1.5.0) | 2026-12-17 に導入。静的エクスポートで動くことを確認(下の「手元で動かして確認したこと」) | ボタンなどの部品のソースを、プロジェクトの中に入れて使う仕組み。**採用(決定)** |
+| 検索の入力候補の読み | @patdx/kuromoji(kuromoji.js のフォーク) | 1.0.4(Apache-2.0。ライセンスは、非機能要件の6章) | 漢字の読みを調べる(F-12)。辞書を含めて、6章のとおり、自分のサーバーから配る |
 | API | FastAPI / Uvicorn | 0.167 / 0.56 | Uvicorn は Python の実行サーバー |
 | API の言語 | Python | 3.13 | |
 | ORM | SQLAlchemy | 2.1 | テーブルを Python のクラスで扱う仕組み |
@@ -43,6 +44,10 @@
 | PyMySQL の公式説明(PyPI 掲載) | `caching_sha2_password` には追加の部品(`PyMySQL[rsa]`)が必要なこと |
 | endoflife.date(**第三者サイト**) | Python、Node.js、RDS for MySQL のサポート期間 |
 | 手元の PC のコマンド | Terraform、Node.js、Python、MySQL の版 |
+| npm のレジストリと、導入したパッケージの `package.json`(2026-12-17) | GSAP、@gsap/react、@patdx/kuromoji の最新版とライセンス、shadcn/ui の部品のライセンス |
+| [GSAP の公式ページ](https://gsap.com/standard-license/)(料金、標準ライセンス、React の案内、`gsap.matchMedia()`) | GSAP のライセンスと、Next.js での使い方 |
+| [shadcn/ui の公式ドキュメント](https://ui.shadcn.com/docs/installation/next) | Tailwind CSS 4、React 19 への対応、`init` の内容 |
+| [kuromoji.js の `NOTICE.md`](https://github.com/patdx/kuromoji.js/blob/main/NOTICE.md) | 辞書の著作権表示 |
 
 ### ESLint の版と、残る警告
 ESLint 9 系は 2026-08-06 から EOL(サポート終了)のため、現行の 10.16.0 を使います。
@@ -65,12 +70,15 @@ ESLint 9 系は 2026-08-06 から EOL(サポート終了)のため、現行の 1
 | TypeScript 6.0.3 と Next.js 16.5.1 で、`next build`(静的エクスポート)が成功する | 成功。`out/` に静的ファイルができた |
 | 開発サーバー(3100番)から、`/api` が API(8100番)に中継される(rewrites) | 成功。`/api/health` が届いた |
 | `npm run lint` | エラーなしで終了 |
+| **shadcn/ui の導入(2026-12-17)**: `npx shadcn@latest init` のあと、ボタン部品を画面で使って `next build`(静的エクスポート)を実行 | 成功。`out/index.html` にボタンが出力された。`npm run lint` もエラーなし。試験用の変更は、元に戻した |
 
 ### 確認していない項目
 
 | 項目 | 確認する時期 |
 |---|---|
 | AWS プロバイダー(Terraform の AWS 用の部品)の版と、`password_wo` に必要な条件 | フェーズ6の前に、公式情報で確認 |
+| `globals.css` の `--font-sans` が、自分自身を参照する形になっている(shadcn の `init` が生成)。文字のフォントが、意図どおりか | フェーズ5の画面の実装で確認し、直す |
+| GSAP を、Next.js の静的エクスポートで使う動き(`useGSAP`、動きを減らす設定の `gsap.matchMedia()`) | フェーズ5で、画面を作りながら確認(公式の文書には、静的エクスポートの記載がない) |
 | RDS で実際に選べる MySQL 8.4 の版 | フェーズ6で、AWS CLI で確認 |
 | cryptography が EC2 で、コンパイルなしで導入できるか | フェーズ7で確認 |
 
@@ -160,7 +168,7 @@ CORS(別の場所への通信の許可)の設定が不要になり、画面の�
 | 外部の CDN から読み込み(プロトタイプの方法) | 本番では不採用。外部のサービスに頼らず、改ざんの心配をなくすため |
 
 **実装の前に確認すること(未確認)**
-- `@patdx/kuromoji` 本体と、辞書のライセンス(公式で確認し、必要な表示を README に載せる)。
+- ~~`@patdx/kuromoji` 本体と、辞書のライセンス~~ → 確認した(2026-12-17)。本体は Apache-2.0、辞書は NAIST の著作権表示つき。**導入したパッケージに `NOTICE.md` が入っていないため、公式のリポジトリから取得して、辞書と一緒に配る**。詳しくは、[非機能要件](non-functional.md)の6.1。
 - 本番のビルドで、辞書を出力先へ入れる具体的な方法と、静的エクスポートで動くこと。
 - 版の固定(`package.json` と、`package-lock.json`)。
 - nginx で、`.dat.gz` を二重に圧縮しないこと、長めにキャッシュすること。
