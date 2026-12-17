@@ -132,6 +132,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
 .recipe-link span + span { color: var(--muted); }
+.cat-icon { display: inline-block; width: 1.8em; }
 
 .star {
   margin: 0 4px;
@@ -171,7 +172,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .ingredient-row {
   display: grid;
-  grid-template-columns: 1fr 100px 110px 100px 44px;
+  grid-template-columns: 1fr 80px 100px 80px 144px;
   gap: 8px;
   align-items: start;
   margin-bottom: 8px;
@@ -182,13 +183,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .step-row {
   display: grid;
-  grid-template-columns: 28px 1fr 44px;
+  grid-template-columns: 28px 1fr 144px;
   gap: 8px;
   align-items: start;
   margin-bottom: 8px;
 }
 
-.remove { padding: 6px 0; }
+.row-tools { display: flex; gap: 4px; justify-content: flex-end; }
+.row-tools button { width: 32px; padding: 6px 0; text-align: center; }
+.row-tools .remove { color: var(--danger); }
 .error { margin: 4px 0 0; color: var(--danger); font-size: 0.85rem; }
 .row-errors { grid-column: 1 / -1; }
 

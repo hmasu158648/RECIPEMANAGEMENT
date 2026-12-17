@@ -5,6 +5,62 @@
 
 const STORAGE_KEY = "recipe-prototype-v1";
 const CATEGORIES = ["主菜", "副菜", "汁物", "主食", "デザート", "その他"];
+const CATEGORY_ICONS = { 主菜: "🍖", 副菜: "🥗", 汁物: "🍲", 主食: "🍚", デザート: "🍰", その他: "🥣" };
+const withIcon = (category) => `${CATEGORY_ICONS[category] ?? ""} ${category}`.trim();
+
+// 料理のアイコンは、次の順で決める。上にあるものほど優先。
+// 1. レシピ名に、料理の名前(カレー、スパゲッティなど)があれば、その料理のアイコン(全カテゴリ)
+// 2. 主菜は、レシピ名と材料名から、中心になりそうな食材のアイコン
+// 3. どれにも当たらないときは、カテゴリのアイコン
+// 麺類を先に調べる(カレーうどんは、カレーではなく麺類にする)。
+const DISH_ICONS = [
+  ["🍜", ["ラーメン", "うどん", "そば", "そうめん", "冷麺"]],
+  ["🍝", ["スパゲッティ", "スパゲティ", "パスタ", "ナポリタン", "ミートソース", "カルボナーラ", "ペペロンチーノ"]],
+  ["🍛", ["カレー", "ハヤシ"]],
+  ["🍙", ["おにぎり", "おむすび"]],
+  ["🍣", ["寿司", "すし", "ちらし"]],
+  ["🍳", ["オムライス", "オムレツ", "目玉焼き", "卵焼き", "たまご焼き", "だし巻き"]],
+  ["🥟", ["餃子", "ぎょうざ", "シュウマイ"]],
+  ["🍤", ["天ぷら", "エビフライ", "かき揚げ"]],
+  ["🍗", ["から揚げ", "唐揚げ", "チキン"]],
+  ["🍕", ["ピザ"]],
+  ["🥪", ["サンドイッチ"]],
+  ["🥞", ["ホットケーキ", "パンケーキ"]],
+  ["🍮", ["プリン", "ゼリー"]],
+  ["🍰", ["ケーキ", "タルト"]],
+  ["🍨", ["アイス"]],
+  ["🍪", ["クッキー"]],
+  ["🍡", ["団子", "だんご", "白玉"]],
+  ["🍎", ["りんご"]],
+  ["🍌", ["バナナ"]],
+  ["🥛", ["ヨーグルト"]],
+  ["🥗", ["サラダ", "コールスロー", "マリネ"]],
+  ["🥒", ["ピクルス"]],
+  ["🍲", ["鍋", "シチュー", "おでん"]],
+  ["🍚", ["チャーハン", "炒飯", "ピラフ", "丼", "リゾット", "雑炊", "ごはん", "ご飯"]],
+];
+
+const INGREDIENT_ICONS = [
+  ["🐟", ["魚", "鮭", "さけ", "サーモン", "さば", "サバ", "鯖", "ぶり", "ブリ", "鰤", "たら", "鱈", "あじ", "鯵", "いわし", "鰯", "さんま", "秋刀魚", "まぐろ", "マグロ", "鯛", "かれい"]],
+  ["🦐", ["えび", "エビ", "海老"]],
+  ["🦑", ["いか", "イカ"]],
+  ["🐙", ["たこ", "タコ"]],
+  ["🍖", ["肉", "豚", "牛", "鶏", "手羽", "ベーコン", "ウインナー", "ソーセージ"]],
+];
+const EGG_WORDS = ["たまご", "卵", "玉子"]; // レシピ名だけで判定する(つなぎの卵で、卵の絵にならないように)
+
+function recipeIcon(recipe) {
+  const dish = DISH_ICONS.find(([, words]) => words.some((word) => recipe.name.includes(word)));
+  if (dish) return dish[0];
+  const fallback = CATEGORY_ICONS[recipe.category] ?? "";
+  if (recipe.category !== "主菜") return fallback;
+  // 「牛乳」は、肉の「牛」に当たらないように外す
+  const texts = [recipe.name, ...recipe.ingredients.map((i) => i.name)].map((t) => t.replace(/牛乳/g, ""));
+  for (const [icon, words] of INGREDIENT_ICONS) {
+    if (texts.some((text) => words.some((word) => text.includes(word)))) return icon;
+  }
+  return EGG_WORDS.some((word) => recipe.name.includes(word)) ? "🥚" : fallback;
+}
 const UNITS = ["g", "kg", "ml", "L", "小さじ", "大さじ", "カップ", "杯", "個", "本", "枚", "かけ", "ブロック", "箱", "袋", "パック", "缶", "丁", "束", "少々", "適量"];
 const UNITS_WITHOUT_QUANTITY = ["少々", "適量"];
 const MAX_ROWS = 50;
@@ -398,7 +454,9 @@ function renderList() {
       h("li", { className: "recipe-row" },
         starButton(recipe, () => update(false)),
         h("a", { className: "recipe-link", href: `#/recipes/detail?id=${recipe.id}` },
-          h("span", { textContent: recipe.name }),
+          h("span", {},
+            h("span", { className: "cat-icon", textContent: recipeIcon(recipe), "aria-hidden": "true" }),
+            recipe.name),
           h("span", { textContent: recipe.category }),
           h("span", { textContent: recipe.cookMinutes ? `${recipe.cookMinutes}分` : "" }))))));
     if (animate && canAnimate()) {
@@ -417,7 +475,7 @@ function renderList() {
   const category = h("select", {
     onchange: (event) => { filters.category = event.target.value; update(); },
   }, h("option", { value: "", textContent: "すべて" }),
-    ...CATEGORIES.map((name) => h("option", { value: name, textContent: name })));
+    ...CATEGORIES.map((name) => h("option", { value: name, textContent: withIcon(name) })));
   category.value = filters.category;
 
   show(
@@ -469,7 +527,9 @@ function renderDetail(recipe) {
         h("button", { type: "button", className: "danger", textContent: "削除", onclick: remove }))),
     h("article", { className: "card" },
       h("div", { className: "page-head" },
-        h("h1", { textContent: recipe.name }),
+        h("h1", {},
+          h("span", { className: "cat-icon", textContent: recipeIcon(recipe), "aria-hidden": "true" }),
+          recipe.name),
         starButton(recipe, route)),
       h("p", { className: "meta", textContent: meta }),
       recipe.description ? h("p", { className: "description", textContent: recipe.description }) : null,
@@ -542,7 +602,7 @@ function validate(input) {
 
 const errorBox = (field) => h("p", { className: "error", "data-field": field, hidden: true });
 
-// 行の追加と削除(材料と手順で共通)
+// 行の追加・挿入・入れ替え・削除(材料と手順で共通)
 function rowList(createRow, initialValues, addLabel) {
   const list = h("div");
   const add = h("button", { type: "button", textContent: addLabel });
@@ -550,14 +610,44 @@ function rowList(createRow, initialValues, addLabel) {
   const refresh = () => {
     const rows = [...list.children];
     rows.forEach((row, index) => {
+      row.querySelector(".up").disabled = index === 0;
+      row.querySelector(".down").disabled = index === rows.length - 1;
+      row.querySelector(".insert").disabled = rows.length >= MAX_ROWS;
       row.querySelector(".remove").disabled = rows.length === 1;
       row.renumber(index);
     });
     add.disabled = rows.length >= MAX_ROWS;
   };
 
-  const append = (value) => {
-    const row = createRow(value);
+  // 入れ替えた行を、薄い色で一瞬光らせて、どこへ動いたかを分かりやすくする
+  const highlight = (row) => {
+    if (!canAnimate()) return;
+    gsap.fromTo(row, { backgroundColor: "#f7e9e1" },
+      { backgroundColor: "rgba(247, 233, 225, 0)", duration: 0.6, ease: "power1.out", clearProps: "backgroundColor" });
+  };
+
+  const move = (row, target, clicked, other) => {
+    list.insertBefore(...target);
+    refresh();
+    highlight(row);
+    // 先頭や末尾に着いて押せなくなったら、反対向きのボタンへフォーカスを移す
+    const button = row.querySelector(clicked);
+    (button.disabled ? row.querySelector(other) : button).focus();
+  };
+
+  const wire = (row) => {
+    row.querySelector(".up").addEventListener("click", () => {
+      const previous = row.previousElementSibling;
+      if (previous) move(row, [row, previous], ".up", ".down");
+    });
+    row.querySelector(".down").addEventListener("click", () => {
+      const next = row.nextElementSibling;
+      if (next) move(row, [next, row], ".down", ".up");
+    });
+    row.querySelector(".insert").addEventListener("click", () => {
+      if (list.children.length >= MAX_ROWS) return;
+      place(undefined, row.nextElementSibling, true).querySelector("input, textarea").focus();
+    });
     row.querySelector(".remove").addEventListener("click", () => {
       if (row.dataset.removing) return; // 消えている途中は、もう一度押せない
       row.dataset.removing = "true";
@@ -568,24 +658,34 @@ function rowList(createRow, initialValues, addLabel) {
         finish();
       }
     });
-    list.append(row);
+  };
+
+  // before の行の前に入れる(null なら末尾)
+  const place = (value, before = null, animate = false) => {
+    const row = createRow(value);
+    wire(row);
+    list.insertBefore(row, before);
     refresh();
+    if (animate && canAnimate()) {
+      gsap.from(row, { height: 0, opacity: 0, overflow: "hidden", duration: 0.25, ease: "power2.out", clearProps: "height,opacity,overflow" });
+    }
     return row;
   };
 
-  add.addEventListener("click", () => {
-    const row = append();
-    if (canAnimate()) {
-      gsap.from(row, { height: 0, opacity: 0, overflow: "hidden", duration: 0.25, ease: "power2.out", clearProps: "height,opacity,overflow" });
-    }
-    row.querySelector("input, textarea").focus();
-  });
-  (initialValues.length ? initialValues : [undefined]).forEach(append);
+  add.addEventListener("click", () => place(undefined, null, true).querySelector("input, textarea").focus());
+  (initialValues.length ? initialValues : [undefined]).forEach((value) => place(value));
   return { list, add };
 }
 
-function removeButton() {
-  return h("button", { type: "button", className: "remove", textContent: "×", "aria-label": "この行を削除" });
+// 各行の右に付ける、[↑][↓][＋][×]
+function rowTools() {
+  const tool = (className, label, description) =>
+    h("button", { type: "button", className, textContent: label, title: description, "aria-label": description });
+  return h("div", { className: "row-tools" },
+    tool("up", "↑", "この行を1つ上へ"),
+    tool("down", "↓", "この行を1つ下へ"),
+    tool("insert", "＋", "この行の下に、行を入れる"),
+    tool("remove", "×", "この行を削除"));
 }
 
 function ingredientRow(value = {}) {
@@ -606,7 +706,7 @@ function ingredientRow(value = {}) {
 
   const errors = ["name", "quantity", "unit", "grams"].map(() => errorBox(""));
   const row = h("div", { className: "ingredient-row" },
-    name, quantity, unit, grams, removeButton(),
+    name, quantity, unit, grams, rowTools(),
     h("div", { className: "row-errors" }, ...errors));
   row.renumber = (index) => {
     ["name", "quantity", "unit", "grams"].forEach((key, i) => {
@@ -622,7 +722,7 @@ function stepRow(value = "") {
   const body = h("textarea", { rows: 2, value, "aria-label": "手順" });
   const error = errorBox("");
   const row = h("div", { className: "step-row" },
-    number, h("div", {}, body, error), removeButton());
+    number, h("div", {}, body, error), rowTools());
   row.renumber = (index) => {
     number.textContent = `${index + 1}.`;
     error.dataset.field = `steps.${index}`;
@@ -645,7 +745,7 @@ function renderForm(recipe) {
   const name = h("input", { type: "text", value: recipe?.name ?? "" });
   const category = h("select", {},
     h("option", { value: "", textContent: "選んでください" }),
-    ...CATEGORIES.map((c) => h("option", { value: c, textContent: c })));
+    ...CATEGORIES.map((c) => h("option", { value: c, textContent: withIcon(c) })));
   category.value = recipe?.category ?? "";
   const description = h("textarea", { rows: 3, value: recipe?.description ?? "" });
   const cookMinutes = h("input", { type: "text", inputMode: "numeric", value: recipe?.cookMinutes ?? "" });
