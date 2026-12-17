@@ -400,6 +400,22 @@ function bookmarkIcon(filled) {
   return svg;
 }
 
+// 「← 一覧へ戻る」の矢印。文字の「←」は、「一」と形が似て見分けにくいため、線で描く(線と山形だけの、簡単な形)。
+function arrowLeftIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  for (const [key, value] of Object.entries({
+    viewBox: "0 0 24 24", width: "18", height: "18", "aria-hidden": "true", fill: "none", stroke: "currentColor",
+    "stroke-width": "2.5", "stroke-linecap": "round", "stroke-linejoin": "round",
+  })) svg.setAttribute(key, value);
+  for (const d of ["M20 12H4", "M10 6l-6 6 6 6"]) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 let toggled = null; // しおりを切り替えた直後の1回だけ、塗りを0.5秒かけて徐々に変える
 
 function starButton(recipe, onChanged) {
@@ -815,7 +831,7 @@ function renderDetail(recipe) {
 
   show(
     h("div", { className: "page-head" },
-      h("a", { href: "#/", textContent: "← 一覧へ戻る" }),
+      h("a", { href: "#/", className: "back" }, arrowLeftIcon(), "一覧へ戻る"),
       h("div", { className: "actions" },
         h("a", { className: "button", href: `#/recipes/edit?id=${recipe.id}`, textContent: "編集" }),
         h("a", { className: "button", href: `#/recipes/new?from=${recipe.id}`, textContent: "複製" }),
