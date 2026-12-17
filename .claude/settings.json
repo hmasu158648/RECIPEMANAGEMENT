@@ -8,12 +8,20 @@
       "Bash(git push*)",
       "PowerShell(git push*)",
       "Bash(gh pr merge*)",
-      "PowerShell(gh pr merge*)"
+      "PowerShell(gh pr merge*)",
+      "Bash(terraform*state*)",
+      "PowerShell(terraform*state*)",
+      "Bash(aws*)",
+      "PowerShell(aws*)"
     ],
     "deny": [
       "Bash(terraform*-auto-approve*)",
       "PowerShell(terraform*-auto-approve*)",
       "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.development)",
+      "Read(**/.env.production)",
+      "Read(**/.env.test)",
       "Read(**/*.tfvars)",
       "Read(**/*.tfstate*)",
       "Read(**/*.tfplan)",
@@ -30,7 +38,13 @@
       "PowerShell(Get-Content*.env)",
       "PowerShell(Get-Content*.env *)",
       "PowerShell(type*.env)",
-      "PowerShell(type*.env *)"
+      "PowerShell(type*.env *)",
+      "Bash(npm install*)",
+      "Bash(npm i *)",
+      "Bash(npm ci*)",
+      "PowerShell(npm install*)",
+      "PowerShell(npm i *)",
+      "PowerShell(npm ci*)"
     ]
   }
 }
