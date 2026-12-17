@@ -84,6 +84,7 @@ function sampleData() {
   const recipe = (id, name, category, cookMinutes, servings, isFavorite, description, ingredients, steps) => ({
     id, name, category, cookMinutes, servings, isFavorite, description, ingredients, steps,
     createdAt: new Date(Date.UTC(2026, 11, id)).toISOString(),
+    updatedAt: new Date(Date.UTC(2026, 11, id)).toISOString(),
   });
   return {
     nextId: 57,
@@ -796,6 +797,15 @@ function ingredientText(item) {
   return parts.join("  ");
 }
 
+// ISO の日時を、日本時間の「2026/12/17 10:30」の形にする。
+function formatJst(iso) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.year}/${p.month}/${p.day} ${p.hour}:${p.minute}`;
+}
+
 function renderDetail(recipe) {
   const meta = [
     recipe.category,
@@ -843,6 +853,7 @@ function renderDetail(recipe) {
           recipe.name),
         starButton(recipe, render)),
       h("p", { className: "meta", textContent: meta }),
+      h("p", { className: "dates", textContent: `作成: ${formatJst(recipe.createdAt)} / 更新: ${formatJst(recipe.updatedAt || recipe.createdAt)}` }),
       recipe.description ? h("p", { className: "description", textContent: recipe.description }) : null,
       h("div", { className: "columns" },
         h("section", {}, h("h2", {}, "材料", hint()),
@@ -1132,10 +1143,11 @@ function renderForm(recipe, source) {
       let id = recipe?.id;
       const ok = commit((next) => {
         if (isEdit) {
-          Object.assign(next.recipes.find((r) => r.id === id), input);
+          Object.assign(next.recipes.find((r) => r.id === id), input, { updatedAt: new Date().toISOString() });
         } else {
           id = next.nextId++;
-          next.recipes.push({ ...input, id, isFavorite: false, createdAt: new Date().toISOString() });
+          const now = new Date().toISOString(); // 登録した直後は、作成日と更新日が同じ
+          next.recipes.push({ ...input, id, isFavorite: false, createdAt: now, updatedAt: now });
         }
       });
       if (ok) {
