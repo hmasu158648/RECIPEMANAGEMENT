@@ -117,6 +117,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 
+/* 「← 一覧へ戻る」(矢印はアイコン) */
+.back { display: inline-flex; align-items: center; gap: 6px; }
+
 /* 一覧 */
 .search { display: flex; gap: 8px; margin-bottom: 8px; }
 .search-box { position: relative; flex: 1; }
