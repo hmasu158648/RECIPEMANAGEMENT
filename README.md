@@ -2,7 +2,7 @@
 
 自分のレシピを登録して、材料で探せるアプリです。RaiseTech AIエンジニア育成コース 初級編の最終課題として作っています。
 
-> **現在の状況(暫定版):** フェーズ3(手元の開発環境)まで完了しています。レシピの登録・検索などの機能は、これから作ります。この README は、フェーズが進むたびに更新します。
+> **現在の状況(暫定版):** フェーズ4(バックエンド API)まで完了しています。API は、テスト122件が通っています。画面(フェーズ5)は、これから作ります。この README は、フェーズが進むたびに更新します。
 
 ## できること(予定)
 
@@ -53,7 +53,22 @@ docker compose ps
 
 `STATUS` が `healthy` になれば、準備ができています。
 
-### 3. API を起動する(初回は準備が必要)
+### 3. テーブルを作る(初回と、移行を追加したとき)
+
+テーブルの作成と、カテゴリ6件の登録は、Alembic の移行で行います。初回は、次の手順の「初回だけ」の2行(仮想環境とライブラリの準備)を、先に実行してください。
+
+```bash
+cd backend
+.venv/Scripts/python.exe -m alembic upgrade head
+```
+
+テスト用の DB(`recipe_test`)は、初回に1度だけ作ります。手元の開発データには触れません。パスワードは、コンテナの設定から読むため、入力は要りません。
+
+```bash
+docker compose exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS recipe_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci; GRANT ALL ON recipe_test.* TO \"recipe_app\"@\"%\";"'
+```
+
+### 4. API を起動する(初回は準備が必要)
 
 初回だけ、仮想環境を作って、ライブラリを入れます。
 
@@ -69,9 +84,9 @@ cd backend
 .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8100
 ```
 
-動作確認: http://127.0.0.1:8100/api/health を開いて、`{"status":"ok"}` と出れば成功です。MySQL に接続できないときは、503 と `{"status":"unavailable"}` を返します。
+動作確認: http://127.0.0.1:8100/api/health を開いて、`{"status":"ok"}` と出れば成功です。API の仕様書(自動生成)は、http://127.0.0.1:8100/docs で見られます。MySQL に接続できないときは、503 と `{"status":"unavailable"}` を返します。
 
-### 4. 画面を起動する(初回は準備が必要)
+### 5. 画面を起動する(初回は準備が必要)
 
 初回だけ、ライブラリを入れます。
 
@@ -88,7 +103,7 @@ npm run dev
 
 http://localhost:3100 を開いて、「サーバーに接続できました」と出れば成功です。開発中は、画面の `/api` への通信を、API(8100)へ中継します。
 
-### 5. 止める
+### 6. 止める
 
 画面、API は、起動したターミナルで `Ctrl+C` を押します。MySQL は次のとおりです(データは残ります)。
 
@@ -99,7 +114,7 @@ docker compose stop db
 ### テストと確認
 
 ```bash
-# API のテスト(MySQL を起動しておく)
+# API のテスト(MySQL を起動し、テスト用の DB を作っておく。毎回、空の状態から作り直す)
 cd backend
 .venv/Scripts/python.exe -m pytest
 
@@ -114,12 +129,13 @@ npm run build
 | 文書 | 内容 |
 |---|---|
 | [要件定義書](docs/requirements/requirements.md) | 目的、範囲、制約 |
-| [機能要件](docs/requirements/functional.md) | できること(F-01〜F-08) |
+| [機能要件](docs/requirements/functional.md) | できること(F-01〜F-12) |
 | [画面仕様](docs/requirements/screens.md) | 画面と操作 |
 | [非機能要件](docs/requirements/non-functional.md) | 性能、安全性、対応ブラウザ |
 | [技術選定](docs/requirements/tech-stack.md) | 技術と版、選んだ理由 |
 | [DB 設計](docs/design/database.md) | テーブルと制限 |
 | [API 設計](docs/design/api.md) | エンドポイントと応答 |
+| [API の受け入れ条件とテストの対応](docs/design/api-acceptance.md) | 受け入れ条件が、どのテストで確認できているか |
 | [インフラ構成](docs/deploy/infrastructure.md) | AWS の構成と安全のルール |
 
 ## AWS へのデプロイ
