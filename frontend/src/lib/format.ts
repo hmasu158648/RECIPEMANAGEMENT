@@ -46,3 +46,8 @@ export function formatJst(iso: string): string {
   );
   return `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`;
 }
+
+/** URL の ?id= の値。"12" だけを番号とみなす(空、"abc"、"1.5"、"-3" は null) */
+export function parseId(raw: string | null): number | null {
+  return raw !== null && /^[1-9][0-9]*$/.test(raw) ? Number(raw) : null;
+}
