@@ -245,3 +245,15 @@ class RecipeOut(BaseModel):
     steps: list[StepOut]
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class RecipeListItem(BaseModel):
+    """一覧の1件。材料と手順は含めない。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    category: CategoryOut
+    cook_minutes: int | None
+    is_favorite: bool
