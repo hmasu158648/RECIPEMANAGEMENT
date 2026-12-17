@@ -9,13 +9,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app import errors
 from app.db import get_engine
-from app.routers import categories
+from app.routers import categories, recipes
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="レシピ管理 API")
 errors.install(app)
 app.include_router(categories.router)
+app.include_router(recipes.router)
 
 
 @app.get("/api/health")
