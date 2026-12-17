@@ -50,6 +50,28 @@
 | [Lucide](https://lucide.dev/) の「bookmark」 | しおりの形(SVG の線の情報を、コードに直接書いている) | ISC |
 | 絵文字 | アイコン | OS やブラウザのフォントによる |
 
+### Lucide のライセンス表記
+
+しおりの形は、[Lucide](https://lucide.dev/license) の「bookmark」を、コードに書き写したものです(公式のリポジトリのファイルで、形を確認しました)。ISC ライセンスの条件に従い、著作権とライセンスの表示を載せます。
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
 ## 動作の確認
 
 次のことを、Chrome で試してください。

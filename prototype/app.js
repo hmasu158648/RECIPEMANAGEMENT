@@ -352,7 +352,8 @@ function ask(message, onYes) {
   if (canAnimate()) gsap.fromTo(dialog, { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.2, ease: "power2.out" });
 }
 
-// しおりの形(Lucide の「bookmark」、ISC ライセンス)。登録済みは塗りつぶし、未登録は線だけ。
+// しおりの形(Lucide の「bookmark」。Copyright (c) 2026 Lucide Icons and Contributors、ISC ライセンス。prototype/README.md を参照)。
+// 登録済みは塗りつぶし、未登録は線だけ。
 function bookmarkIcon(filled) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -365,7 +366,7 @@ function bookmarkIcon(filled) {
   svg.style.fillOpacity = filled ? "1" : "0";
   if (canAnimate()) svg.style.transition = "fill-opacity 0.5s ease";
   const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z");
+  path.setAttribute("d", "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z");
   svg.append(path);
   return svg;
 }
