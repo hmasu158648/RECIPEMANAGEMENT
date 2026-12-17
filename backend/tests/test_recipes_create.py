@@ -46,6 +46,29 @@ def test_create_returns_201_and_the_saved_recipe(client):
     assert body["steps"] == [{"body": "材料を切る"}]
 
 
+def test_text_is_trimmed_including_full_width_spaces_and_blank_optional_text_becomes_null(client):
+    body = client.post(
+        "/api/recipes",
+        json=valid(name="　肉じゃが　", description="   ", ingredients=[{"name": " 牛肉 "}], steps=[{"body": "　煮る "}]),
+    ).json()
+
+    assert body["name"] == "肉じゃが"
+    assert body["description"] is None
+    assert body["ingredients"][0]["name"] == "牛肉"
+    assert body["steps"] == [{"body": "煮る"}]
+
+
+def test_optional_fields_can_be_omitted(client):
+    body = client.post(
+        "/api/recipes",
+        json={"name": "水", "category_id": 6, "ingredients": [{"name": "水"}], "steps": [{"body": "注ぐ"}]},
+    ).json()
+
+    assert body["description"] is None
+    assert body["cook_minutes"] is None
+    assert body["servings"] is None
+
+
 def test_dates_are_utc_seconds_with_z_and_equal_right_after_creation(client):
     body = client.post("/api/recipes", json=valid()).json()
 
