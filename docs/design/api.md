@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.3 |
-| 更新日 | 2026-12-15 |
-| 状態 | 確認済み |
+| 版 | 0.4 |
+| 更新日 | 2026-12-17 |
+| 状態 | 確認待ち |
 | 上位文書 | [要件定義書](../requirements/requirements.md) |
 
 API は、画面とデータの受け渡し口です。入力の上限と組み合わせの規則は、[DB 設計](database.md)の3章を正とします。
@@ -23,6 +23,7 @@ API は、画面とデータの受け渡し口です。入力の上限と組み�
 | `GET /api/health` | 動作確認(DB への接続も確認) | 200 | |
 | `GET /api/categories` | カテゴリの一覧(表示順) | 200 | F-06 |
 | `GET /api/recipes` | レシピの一覧・検索・絞り込み | 200 | F-02、F-06〜F-08 |
+| `GET /api/recipes/export` | 全レシピの書き出し | 200 | F-09 |
 | `GET /api/recipes/{id}` | レシピの詳細 | 200 | F-03 |
 | `POST /api/recipes` | 登録 | 201 | F-01 |
 | `PUT /api/recipes/{id}` | 編集 | 200 | F-04 |
@@ -52,8 +53,12 @@ DB に `SELECT 1` を実行して、接続できるかを確認します。
 | `q` | 検索の言葉(任意、100文字まで) |
 | `category_id` | カテゴリの番号(任意) |
 | `favorite` | `true` のとき、お気に入りだけ。省略か `false` は、すべて |
+| `sort` | 並び順(任意)。`newest`(新しい順)、`oldest`(古い順)、`name`(名前順)、`cook_minutes`(調理時間が短い順)。省略は `newest`。ほかの値は、422(4章) |
 
-- 登録の新しい順(created_at、同じ場合は id の降順)に返します。
+- 並び順は、`sort` で決めます。**どの並び順でも、同じ値のときは、新しい順(created_at の降順、同じ場合は id の降順)にそろえます。**
+  - `oldest`: created_at の昇順、同じ場合は id の昇順。
+  - `name`: レシピ名の昇順(DB の照合順序による。[DB 設計](database.md)の4章)。
+  - `cook_minutes`: 昇順。`null`(未入力)は最後。
 - **ページ分けはしません。** 条件に合うレシピを、すべて返します。
 - 当たらない場合や、存在しないカテゴリを指定した場合は、空の配列を返します。
 
@@ -75,6 +80,29 @@ DB に `SELECT 1` を実行して、接続できるかを確認します。
 3. すべての言葉が当たるレシピを返します。`category_id`、`favorite` とは、すべての条件を満たすもの(AND)にします。
 4. `%`、`_`、`\` はエスケープし、ただの文字として検索します。
 5. 文字の違いの扱いは、[DB 設計](database.md)の4章のとおりです。
+
+### 3.3.1 GET /api/recipes/export
+全レシピを、1つの配列で返します(F-09)。パラメータはありません(検索や絞り込みには影響されません)。
+
+- 登録の古い順に返します(読み込みで戻したときに、元の順番になるため)。
+- 各レシピは、3.4 から `id`、`created_at`、`updated_at` を除いた形です。カテゴリは、番号ではなく**名前**(`"category": "主菜"`)で書きます。
+- 応答には `Content-Disposition: attachment` を付けず、ファイルにする処理(ファイル名 `recipes-年月日.json`)は、画面側で行います。
+- `/api/recipes/{id}` と形が重なるため、実装では `export` の定義を、`{id}` より先に置きます。
+
+```json
+[
+  {
+    "name": "肉じゃが",
+    "category": "主菜",
+    "description": null,
+    "cook_minutes": 30,
+    "servings": 2,
+    "is_favorite": true,
+    "ingredients": [{"name": "じゃがいも", "quantity": 3, "unit": "個", "grams": 450}],
+    "steps": [{"body": "材料を切る"}]
+  }
+]
+```
 
 ### 3.4 GET /api/recipes/{id}
 ```json
