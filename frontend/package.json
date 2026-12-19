@@ -8,7 +8,8 @@
     "prebuild": "node scripts/copy-dict.mjs --strict",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -25,6 +26,7 @@
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^20",
     "@types/react": "^19",

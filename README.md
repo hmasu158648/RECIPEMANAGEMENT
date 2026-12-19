@@ -126,6 +126,16 @@ npm run lint
 npm run build
 ```
 
+画面の自動テスト(Playwright)は、Chrome を自動で動かして、画面の動き(入力候補、入力途中で「戻る」を押したときの確認など)を確かめます。初回だけ、テスト用の Chrome を入れます。
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run e2e
+```
+
+`npm run e2e` は、テスト専用の API(8101)、画面(3101)、DB(`recipe_test`)を自動で起動します。MySQL は、先に起動しておいてください。いつもの開発用のデータ(`recipe`)には、触れません。
+
 ## 文書
 
 | 文書 | 内容 |
@@ -151,6 +161,7 @@ npm run build
 | shadcn/ui の部品(`@base-ui/react`、`cn`、`tw-animate-css`) | 画面の部品(ボタン、入力欄、選択など) | MIT |
 | `class-variance-authority` | 部品の見た目の切り替え | Apache-2.0 |
 | Lucide(`lucide-react`。しおりなどのアイコン) | アイコン | ISC |
+| Playwright(`@playwright/test`。開発のときだけ使う) | 画面の自動テスト | Apache-2.0 |
 | GSAP(`gsap`、`@gsap/react`) | アニメーション(導入済み。画面への組み込みは、フェーズ5の仕上げ) | GSAP の標準の無料ライセンス |
 
 ### 辞書の著作権表示

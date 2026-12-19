@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.6 |
-| 更新日 | 2026-12-17 |
-| 状態 | 確認済み |
+| 版 | 0.7 |
+| 更新日 | 2026-12-20 |
+| 状態 | 確認待ち(0.7 で、画面の自動テストの Playwright を追加) |
 | 上位文書 | [要件定義書](requirements.md) |
 
 ## 1. 使う技術
@@ -28,6 +28,7 @@
 | 設定の読み込み | pydantic-settings | 2.16 | 環境変数と `.env` から設定を読む |
 | テスト | pytest | 9.2 | Python のテストツール |
 | テストの通信 | httpx2 | 2.18 | テストから API を呼ぶ部品。Starlette では `httpx` が非推奨になったため使う |
+| 画面の自動テスト | Playwright(`@playwright/test`) | 1.66.1(2026-12-20 に導入。Apache-2.0) | Chrome を自動で動かして、画面の動きを確かめる(開発のときだけ使う。Chrome だけで動かす)。テスト専用の API(8101)・画面(3101)・DB(`recipe_test`)を自動で起動し、開発用のデータには触れない。記録(`test-results/` など)は Git に入れない |
 | DB | MySQL | 8.4 LTS | LTS は長期サポート版 |
 | ビルド | Node.js | 26 LTS | PC だけで使う |
 | Web サーバー | nginx | OS のパッケージの版 | 画面の配信と `/api` の中継 |
@@ -48,6 +49,7 @@
 | [GSAP の公式ページ](https://gsap.com/standard-license/)(料金、標準ライセンス、React の案内、`gsap.matchMedia()`) | GSAP のライセンスと、Next.js での使い方 |
 | [shadcn/ui の公式ドキュメント](https://ui.shadcn.com/docs/installation/next) | Tailwind CSS 4、React 19 への対応、`init` の内容 |
 | [kuromoji.js の `NOTICE.md`](https://github.com/patdx/kuromoji.js/blob/main/NOTICE.md) | 辞書の著作権表示 |
+| 導入したパッケージの `package.json`(2026-12-20) | Playwright(`@playwright/test`、`playwright-core`)の版とライセンス(Apache-2.0) |
 
 ### ESLint の版と、残る警告
 ESLint 9 系は 2026-08-06 から EOL(サポート終了)のため、現行の 10.16.0 を使います。

@@ -16,14 +16,16 @@ const commonConfig: NextConfig = {
 
 export default function nextConfig(phase: string): NextConfig {
   if (phase === PHASE_DEVELOPMENT_SERVER) {
-    // 開発サーバーだけ: /api を FastAPI に中継する(output: "export" は指定しない)
+    // 開発サーバーだけ: /api を FastAPI に中継する(output: "export" は指定しない)。
+    // 自動テスト(e2e/)では、テスト用の API と別の作業フォルダを、環境変数で指定する。
     return {
       ...commonConfig,
+      distDir: process.env.NEXT_DIST_DIR ?? ".next",
       async rewrites() {
         return [
           {
             source: "/api/:path*",
-            destination: "http://127.0.0.1:8100/api/:path*",
+            destination: `${process.env.API_ORIGIN ?? "http://127.0.0.1:8100"}/api/:path*`,
           },
         ];
       },

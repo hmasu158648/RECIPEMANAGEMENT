@@ -1,0 +1,127 @@
+// 検索の入力候補(F-12)。docs/requirements/screens.md の3章の動きを確かめる。
+
+import { expect, test, type Page } from "@playwright/test";
+import { CATEGORY, createRecipes, resetRecipes } from "./helpers";
+
+const searchBox = (page: Page) => page.getByRole("combobox", { name: "レシピ名・材料名で検索" });
+const options = (page: Page) => page.getByRole("option");
+const count = (page: Page) => page.locator("p[aria-live=polite]");
+
+test.beforeEach(async ({ request }) => {
+  await resetRecipes(request);
+  await createRecipes(request, [
+    { name: "肉じゃが", category: CATEGORY.主菜, ingredients: ["じゃがいも", "にんじん", "ごま油"] },
+    { name: "ほうれん草のおひたし", category: CATEGORY.副菜, ingredients: ["ほうれん草", "しょうゆ"] },
+    { name: "みそ汁", category: CATEGORY.汁物, ingredients: ["豆腐", "みそ"] },
+  ]);
+});
+
+async function openList(page: Page) {
+  await page.goto("/");
+  await expect(count(page)).toHaveText("全部で 3件");
+}
+
+test("先頭が一致する候補が、検索欄の下に重なって出る(下の一覧は押し下げられない)", async ({ page }) => {
+  await openList(page);
+  const before = await count(page).boundingBox();
+
+  await searchBox(page).fill("に");
+  await expect(options(page).filter({ hasText: "にんじん" })).toHaveText("にんじん(材料)");
+
+  const after = await count(page).boundingBox();
+  expect(after?.y).toBe(before?.y);
+});
+
+test("材料名には「(材料)」が付く。レシピ名には付かない", async ({ page }) => {
+  await openList(page);
+  await searchBox(page).fill("ごま");
+  await expect(options(page)).toHaveText(["ごま油(材料)"]);
+
+  await searchBox(page).fill("みそ");
+  // 同じ順位(先頭が一致)のときは、短い名前が先
+  await expect(options(page)).toHaveText(["みそ(材料)", "みそ汁"]);
+});
+
+test("ひらがなの入力で、漢字の名前が出る(辞書の読み込みを待つ)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openList(page);
+  await searchBox(page).fill("にく");
+  await expect(options(page).filter({ hasText: "肉じゃが" })).toBeVisible({ timeout: 60_000 });
+});
+
+test("↓ で選んで Enter を押すと、その名前で検索する", async ({ page }) => {
+  await openList(page);
+  const input = searchBox(page);
+  await input.fill("じゃが");
+  await expect(options(page).first()).toHaveText("じゃがいも(材料)");
+
+  await input.press("ArrowDown");
+  await expect(options(page).first()).toHaveAttribute("aria-selected", "true");
+  await input.press("Enter");
+
+  await expect(input).toHaveValue("じゃがいも");
+  await expect(count(page)).toHaveText("「じゃがいも」で 1件");
+  await expect(options(page)).toHaveCount(0);
+});
+
+test("選んでいないときの Enter は、入力した言葉で検索する", async ({ page }) => {
+  await openList(page);
+  const input = searchBox(page);
+  await input.fill("みそ");
+  await expect(options(page).first()).toBeVisible();
+
+  await input.press("Enter");
+  await expect(count(page)).toHaveText("「みそ」で 1件");
+});
+
+test("候補をクリックすると、その名前で検索する", async ({ page }) => {
+  await openList(page);
+  await searchBox(page).fill("ほうれん");
+  await options(page).filter({ hasText: "ほうれん草のおひたし" }).click();
+
+  await expect(searchBox(page)).toHaveValue("ほうれん草のおひたし");
+  await expect(count(page)).toHaveText("「ほうれん草のおひたし」で 1件");
+});
+
+test("Esc で候補が閉じる(入力した文字は残る)。検索欄の外を押しても閉じる", async ({ page }) => {
+  await openList(page);
+  const input = searchBox(page);
+  await input.fill("に");
+  await expect(options(page).first()).toBeVisible();
+  await input.press("Escape");
+  await expect(options(page)).toHaveCount(0);
+  await expect(input).toHaveValue("に");
+
+  await input.fill("み");
+  await expect(options(page).first()).toBeVisible();
+  await page.getByRole("heading", { name: "レシピ管理" }).click();
+  await expect(options(page)).toHaveCount(0);
+});
+
+test("検索欄を空にすると、候補が閉じて、全件に戻る", async ({ page }) => {
+  await openList(page);
+  const input = searchBox(page);
+  await input.fill("みそ");
+  await input.press("Enter");
+  await expect(count(page)).toHaveText("「みそ」で 1件");
+
+  await input.fill("");
+  await expect(options(page)).toHaveCount(0);
+  await expect(count(page)).toHaveText("全部で 3件");
+});
+
+test("辞書が読めなくても、文字の一致だけで候補が出る(エラーは出さない)", async ({ page }) => {
+  await page.route("**/dict/**", (route) => route.abort());
+  await openList(page);
+  const input = searchBox(page);
+
+  await input.fill("じゃが");
+  await expect(options(page).filter({ hasText: "肉じゃが" })).toBeVisible();
+
+  // 読みが使えないので、ひらがなの「にく」では、漢字の名前は出ない
+  await input.fill("にく");
+  await expect(options(page)).toHaveCount(0);
+  // 画面のエラー表示(role=alert で、文字が入っているもの)は、出ない。
+  // 開発サーバーが置く、空の読み上げ用の要素(next-route-announcer)は、数えない。
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
+});
