@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 type Props = {
   open: boolean;
   message: string;
+  yesLabel?: string;
+  noLabel?: string;
   onYes: () => void;
   onNo: () => void;
 };
 
-export function ConfirmDialog({ open, message, onYes, onNo }: Props) {
+export function ConfirmDialog({ open, message, yesLabel = "はい", noLabel = "いいえ", onYes, onNo }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -34,11 +36,11 @@ export function ConfirmDialog({ open, message, onYes, onNo }: Props) {
     >
       <p className="mb-6">{message}</p>
       <div className="flex justify-end gap-2">
-        <Button variant="destructive" onClick={onYes}>
-          はい
+        <Button type="button" variant="destructive" onClick={onYes}>
+          {yesLabel}
         </Button>
-        <Button variant="outline" autoFocus onClick={onNo}>
-          いいえ
+        <Button type="button" variant="outline" autoFocus onClick={onNo}>
+          {noLabel}
         </Button>
       </div>
     </dialog>
