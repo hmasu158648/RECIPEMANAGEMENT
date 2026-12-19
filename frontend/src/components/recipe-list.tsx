@@ -3,6 +3,7 @@
 // S-01 一覧(docs/requirements/screens.md の3章)。
 // 検索の入力候補(F-12)は、検索欄の下に重ねて出す(lib/suggest.ts、lib/reader.ts)。
 
+import { ChefHat } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { BookmarkButton } from "@/components/bookmark-button";
@@ -199,7 +200,10 @@ export function RecipeList() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">レシピ管理</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <ChefHat size={30} strokeWidth={2.25} className="text-primary" aria-hidden="true" />
+          レシピ管理
+        </h1>
         <div className="flex gap-2">
           <Button
             variant="outline"
