@@ -6,11 +6,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useApp } from "@/components/app-provider";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApiError } from "@/lib/api";
 import { withIcon } from "@/lib/category";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
 import {
   applyApiErrors,
   MAX_ROWS,
@@ -18,6 +20,7 @@ import {
   newStepRow,
   UNITS,
   UNITS_WITHOUT_QUANTITY,
+  snapshot,
   validateForm,
   type FormState,
   type IngredientField,
@@ -33,8 +36,8 @@ type Props = {
   initial: FormState;
   categories: Category[];
   cancelHref: string;
-  /** 保存の通信。失敗したときは ApiError を投げる */
-  onSubmit: (input: RecipeInput) => Promise<void>;
+  /** 保存の通信。成功したら、移る先とお知らせの文言を返す。失敗したときは ApiError を投げる */
+  onSubmit: (input: RecipeInput) => Promise<{ href: string; notice: string }>;
 };
 
 const NO_UNIT = "none";
@@ -51,10 +54,15 @@ function swap<T>(rows: T[], a: number, b: number): T[] {
 }
 
 export function RecipeForm({ heading, note, initial, categories, cancelHref, onSubmit }: Props) {
-  const { showAlert } = useApp();
+  const { showAlert, notify } = useApp();
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState<FormState>(initial);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  // 開いた直後の内容と比べて、変わっていれば「離れるときに確認する」対象にする
+  const [initialSnapshot] = useState(() => snapshot(initial));
+  const dirty = !saved && snapshot(form) !== initialSnapshot;
+  const guard = useLeaveGuard(dirty);
   // 行を動かしたあとに、フォーカスを置く場所(描画のあとで、探して合わせる)
   const pendingFocus = useRef<{ selector: string; fallback?: string } | null>(null);
 
@@ -116,7 +124,10 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
     }
     setSaving(true);
     try {
-      await onSubmit(input);
+      const done = await onSubmit(input);
+      setSaved(true); // 保存できたので、離れるときの確認は、もう出さない
+      notify(done.notice);
+      guard.go(done.href);
     } catch (error) {
       setSaving(false);
       if (error instanceof ApiError && error.kind === "invalid") {
@@ -376,13 +387,31 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
       </section>
 
       <div className="mt-8 flex justify-end gap-2">
-        <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
+        <Link
+          href={cancelHref}
+          className={buttonVariants({ variant: "outline" })}
+          onClick={(event) => {
+            // [キャンセル] は、確認なしで入力内容を破棄する(Ctrl などを押しているときは、ブラウザに任せる)
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            guard.go(cancelHref);
+          }}
+        >
           キャンセル
         </Link>
         <Button type="submit" disabled={saving}>
           {saving ? "保存中…" : "保存"}
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={guard.confirming}
+        message="入力した内容は保存されていません。このまま移動しますか?"
+        yesLabel="移動する"
+        noLabel="とどまる"
+        onYes={guard.leave}
+        onNo={guard.stay}
+      />
     </form>
   );
 }

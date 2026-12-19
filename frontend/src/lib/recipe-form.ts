@@ -250,6 +250,13 @@ export function applyApiErrors(form: FormState, fieldErrors: FieldError[]): { fo
   return { form: next, allShown };
 }
 
+/** 複製の名前。末尾に「(コピー)」を付ける。100文字を超えるときは、元の名前を後ろから削る */
+export function copyName(name: string): string {
+  const suffix = "(コピー)";
+  const room = 100 - Array.from(suffix).length;
+  return Array.from(name).slice(0, room).join("") + suffix;
+}
+
 /** 入力内容が変わったかを比べるための、エラー表示と識別を除いた形 */
 export function snapshot(form: FormState): string {
   return JSON.stringify([
