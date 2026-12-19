@@ -27,7 +27,11 @@ export function ConfirmDialog({ open, message, yesLabel = "はい", noLabel = "�
     if (!dialog) return;
     gsap.killTweensOf(dialog);
     if (open) {
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        dialog.showModal();
+        // 「いいえ」を先に選んだ状態にする(React の autoFocus は、閉じている <dialog> の中では効かないため、ここで合わせる)
+        dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+      }
       if (canAnimate()) {
         gsap.fromTo(dialog, { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.2, ease: "power2.out", clearProps: CLEAR });
       }
@@ -56,7 +60,7 @@ export function ConfirmDialog({ open, message, yesLabel = "はい", noLabel = "�
         <Button type="button" variant="destructive" onClick={onYes}>
           {yesLabel}
         </Button>
-        <Button type="button" variant="outline" autoFocus onClick={onNo}>
+        <Button type="button" variant="outline" data-autofocus onClick={onNo}>
           {noLabel}
         </Button>
       </div>
