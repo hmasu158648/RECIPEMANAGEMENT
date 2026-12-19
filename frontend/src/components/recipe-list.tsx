@@ -1,10 +1,10 @@
 "use client";
 
 // S-01 一覧(docs/requirements/screens.md の3章)。
-// 検索の入力候補(F-12)は、別の作業(フェーズ5-⑤)で追加する。
+// 検索の入力候補(F-12)は、検索欄の下に重ねて出す(lib/suggest.ts、lib/reader.ts)。
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { useApp } from "@/components/app-provider";
 import { Loading, Offline } from "@/components/states";
@@ -21,7 +21,9 @@ import {
 import { api } from "@/lib/api";
 import { categoryIcon, SORT_OPTIONS, withIcon } from "@/lib/category";
 import { exportRecipes } from "@/lib/export";
-import type { Category, RecipeListItem, Sort } from "@/lib/types";
+import { loadReader, readingOf } from "@/lib/reader";
+import { suggest, type Suggestion } from "@/lib/suggest";
+import type { Category, ExportRecipe, RecipeListItem, Sort } from "@/lib/types";
 
 const ALL = "all";
 
@@ -40,6 +42,29 @@ export function RecipeList() {
   // 検索欄に入力中の文字(実行済みの言葉は、filters.query)
   const [draft, setDraft] = useState(query);
   const [exporting, setExporting] = useState(false);
+
+  // 入力候補。元データは、全レシピの書き出し(レシピ名と材料名が入っている)
+  const [source, setSource] = useState<ExportRecipe[]>([]);
+  const [open, setOpen] = useState(false); // 候補を出していてよいか(Esc、外を押す、選ぶ、で閉じる)
+  const [active, setActive] = useState(-1); // ↑ ↓ で選んでいる候補(選んでいなければ -1)
+  const [readerVersion, setReaderVersion] = useState(0); // 読みが使えるようになったら、候補を作り直す
+  const stopWaiting = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    api
+      .exportAll()
+      .then(setSource)
+      .catch(() => {}); // 失敗しても、候補が出ないだけ(エラーは出さない)
+  }, [reloadKey]);
+
+  useEffect(() => () => stopWaiting.current?.(), []);
+
+  const items = useMemo(
+    () => (open ? suggest(draft, source, readingOf) : []),
+    // readerVersion: 読みが使えるようになったときに、作り直す
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, draft, source, readerVersion],
+  );
 
   // カテゴリは、初めに1回だけ読む。失敗しても、一覧の読み込みの側で知らせる
   useEffect(() => {
@@ -82,11 +107,40 @@ export function RecipeList() {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     showAlert("");
+    setOpen(false);
     setFilters({ query: draft.trim() });
+  }
+
+  function choose(item: Suggestion) {
+    setDraft(item.text);
+    setOpen(false);
+    setActive(-1);
+    setFilters({ query: item.text });
+  }
+
+  function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return; // 変換中のキーは、日本語の入力の操作に使う
+    if (items.length === 0) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false); // 検索欄の文字は、そのまま
+      setActive(-1);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActive((active + 1) % items.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive(active <= 0 ? items.length - 1 : active - 1);
+    } else if (event.key === "Enter" && active >= 0) {
+      event.preventDefault();
+      choose(items[active]);
+    }
   }
 
   function onDraftChange(value: string) {
     setDraft(value);
+    setOpen(true);
+    setActive(-1);
     // 空(または空白だけ)にしたら、[検索] を押さなくても、すぐに解除する
     if (value.trim() === "" && query !== "") setFilters({ query: "" });
   }
@@ -158,6 +212,18 @@ export function RecipeList() {
             maxLength={100}
             aria-label="レシピ名・材料名で検索"
             placeholder="レシピ名・材料名で検索"
+            autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={items.length > 0}
+            aria-controls="suggestions"
+            aria-activedescendant={active >= 0 ? `suggestion-${active}` : undefined}
+            onFocus={() => {
+              // 初めて触れたときに、漢字の読みの辞書を読み込み始める
+              stopWaiting.current ??= loadReader(() => setReaderVersion((v) => v + 1));
+            }}
+            onBlur={() => setOpen(false)}
+            onKeyDown={onSearchKeyDown}
             onChange={(event) => onDraftChange(event.target.value)}
             className="pr-9"
           />
@@ -171,6 +237,32 @@ export function RecipeList() {
             >
               ×
             </button>
+          )}
+          {items.length > 0 && (
+            <ul
+              id="suggestions"
+              role="listbox"
+              aria-label="検索の候補"
+              className="absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-lg border border-border bg-popover py-1 shadow-md"
+            >
+              {items.map((item, index) => (
+                <li
+                  key={item.text}
+                  id={`suggestion-${index}`}
+                  role="option"
+                  aria-selected={index === active}
+                  // mousedown で選ぶ(検索欄から、フォーカスを外さないため)
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    choose(item);
+                  }}
+                  className={`cursor-pointer px-3 py-1.5 text-sm ${index === active ? "bg-accent" : "hover:bg-accent"}`}
+                >
+                  {item.text}
+                  {item.kind && <span className="ml-1 text-muted-foreground">({item.kind})</span>}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
         <Button type="submit">検索</Button>
