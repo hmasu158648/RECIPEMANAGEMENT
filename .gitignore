@@ -20,6 +20,10 @@ node_modules/
 
 # ビルド・実行で生成されるもの
 frontend/public/dict/
+# Playwright(画面の自動テスト)の記録とテスト用の作業フォルダ
+frontend/test-results/
+frontend/playwright-report/
+frontend/.next-e2e/
 .next/
 out/
 next-env.d.ts
