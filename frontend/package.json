@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-dict.mjs",
     "dev": "next dev -p 3100 -H 127.0.0.1",
+    "prebuild": "node scripts/copy-dict.mjs --strict",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
