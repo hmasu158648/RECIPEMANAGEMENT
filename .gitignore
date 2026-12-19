@@ -19,6 +19,7 @@ node_modules/
 .venv/
 
 # ビルド・実行で生成されるもの
+frontend/public/dict/
 .next/
 out/
 next-env.d.ts

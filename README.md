@@ -101,7 +101,9 @@ npm ci
 npm run dev
 ```
 
-http://localhost:3100 を開いて、「サーバーに接続できました」と出れば成功です。開発中は、画面の `/api` への通信を、API(8100)へ中継します。
+http://localhost:3100 を開いて、レシピの一覧が出れば成功です(レシピが0件のときは、「レシピがまだありません」と出ます)。開発中は、画面の `/api` への通信を、API(8100)へ中継します。
+
+`npm run dev` と `npm run build` の前に、漢字の読みを調べる辞書(約17.8MB)を `frontend/public/dict/` へ、自動でコピーします(Git には入れません)。辞書の著作権表示 `frontend/licenses/kuromoji-NOTICE.md` がないと、`npm run build` は止まります。「使っている部品」の節を参照してください。
 
 ### 6. 止める
 
@@ -137,6 +139,27 @@ npm run build
 | [API 設計](docs/design/api.md) | エンドポイントと応答 |
 | [API の受け入れ条件とテストの対応](docs/design/api-acceptance.md) | 受け入れ条件が、どのテストで確認できているか |
 | [インフラ構成](docs/deploy/infrastructure.md) | AWS の構成と安全のルール |
+
+## 使っている部品
+
+外部の部品は、ライセンスを確認してから使っています。一覧と確認の経緯は、[非機能要件の6章](docs/requirements/non-functional.md)にあります。
+
+| 部品 | 使う場所 | ライセンス |
+|---|---|---|
+| kuromoji(`@patdx/kuromoji`) | 検索の入力候補で、漢字の読みを調べる | Apache-2.0 |
+| kuromoji の辞書(mecab-ipadic-2.7.0-20070801) | 同上。自分のサーバーから配る | 下の「辞書の著作権表示」のとおり |
+| shadcn/ui の部品(`@base-ui/react`、`cn`、`tw-animate-css`) | 画面の部品(ボタン、入力欄、選択など) | MIT |
+| `class-variance-authority` | 部品の見た目の切り替え | Apache-2.0 |
+| Lucide(`lucide-react`。しおりなどのアイコン) | アイコン | ISC |
+| GSAP(`gsap`、`@gsap/react`) | アニメーション(導入済み。画面への組み込みは、フェーズ5の仕上げ) | GSAP の標準の無料ライセンス |
+
+### 辞書の著作権表示
+
+kuromoji の辞書は、mecab-ipadic-2.7.0-20070801 です。
+
+> Copyright 2000, 2001, 2002, 2003 Nara Institute of Science and Technology. All Rights Reserved.
+
+使用、複製、再配布は許可されています。条件は、どの複製にも、上の著作権表示と、無保証(NO WARRANTY)の条項を含めることです。**全文は、辞書と一緒に配っています**(画面と同じサーバーの `/dict/NOTICE.md`。もとのファイルは [`frontend/licenses/kuromoji-NOTICE.md`](frontend/licenses/kuromoji-NOTICE.md)、公式のリポジトリの [`NOTICE.md`](https://github.com/patdx/kuromoji.js/blob/main/NOTICE.md) の全文)。kuromoji 本体の Apache-2.0 のライセンス文も、`/dict/LICENSE-2.0.txt` として一緒に配っています。
 
 ## AWS へのデプロイ
 
