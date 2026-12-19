@@ -75,5 +75,15 @@
   }
   html {
     @apply font-sans;
+    /* スクロールバーの場所を常に空けておく(出入りで、画面全体が横にずれないように) */
+    scrollbar-gutter: stable;
+  }
+}
+
+/* 画面を移ったときの「ふわっと現れる」動きの前に、一瞬見えてしまわないよう、最初は透明にしておく。
+   動きを減らす設定のときは、そのまま見せる(動きの本体は、src/lib/motion.ts の fadeUp) */
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter {
+    opacity: 0;
   }
 }
