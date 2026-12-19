@@ -3,6 +3,7 @@
 // 登録(S-03)と編集(S-04)で共通の入力フォーム(docs/requirements/screens.md の5章)。
 // 保存の通信と、保存後の移動は、呼び出し側が受け持つ(onSubmit)。
 
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useApp } from "@/components/app-provider";
@@ -27,6 +28,7 @@ import {
   type IngredientRow,
   type TopField,
 } from "@/lib/recipe-form";
+import { canAnimate, CLEAR, fadeIn, gsap, useGSAP } from "@/lib/motion";
 import type { Category, RecipeInput } from "@/lib/types";
 
 type Props = {
@@ -65,8 +67,19 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
   const guard = useLeaveGuard(dirty);
   // 行を動かしたあとに、フォーカスを置く場所(描画のあとで、探して合わせる)
   const pendingFocus = useRef<{ selector: string; fallback?: string } | null>(null);
+  // 行の動き。add は、足した行が開く。flash は、入れ替えた行を、薄い色で一瞬光らせる
+  const pendingMotion = useRef<{ selector: string; kind: "add" | "flash" } | null>(null);
 
   useEffect(() => {
+    const motion = pendingMotion.current;
+    pendingMotion.current = null;
+    const moved = motion && canAnimate() ? formRef.current?.querySelector<HTMLElement>(motion.selector) : null;
+    if (moved && motion?.kind === "add") {
+      gsap.from(moved, { height: 0, opacity: 0, overflow: "hidden", duration: 0.25, ease: "power2.out", clearProps: `height,${CLEAR},overflow` });
+    } else if (moved) {
+      gsap.fromTo(moved, { backgroundColor: "#f7e9e1" }, { backgroundColor: "rgba(247, 233, 225, 0)", duration: 0.6, ease: "power1.out", clearProps: "backgroundColor" });
+    }
+
     const pending = pendingFocus.current;
     if (!pending) return;
     pendingFocus.current = null;
@@ -77,6 +90,15 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
     }
     target?.focus();
   });
+
+  /** 行を消す。動かせるときは、縮んで消えてから、内容を更新する(消えている途中は、もう一度押せない) */
+  function removeRow(prefix: "i" | "s", key: number | string, apply: () => void) {
+    const row = canAnimate() ? formRef.current?.querySelector<HTMLElement>(`[data-row-key="${prefix}${key}"]`) : null;
+    if (!row) return apply();
+    if (row.dataset.removing) return;
+    row.dataset.removing = "true";
+    gsap.to(row, { height: 0, opacity: 0, overflow: "hidden", duration: 0.2, ease: "power1.in", onComplete: apply });
+  }
 
   const set = <K extends "name" | "description" | "cookMinutes" | "servings">(key: K, value: string) =>
     setForm((f) => ({ ...f, [key]: value, errors: { ...f.errors, [key]: undefined } }));
@@ -290,19 +312,24 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
                     canRemove={form.ingredients.length > 1}
                     onUp={() => {
                       pendingFocus.current = { selector: `[data-row-key="i${row.key}"] [data-action=up]`, fallback: `[data-row-key="i${row.key}"] [data-action=down]` };
+                      pendingMotion.current = { selector: `[data-row-key="i${row.key}"]`, kind: "flash" };
                       setForm((f) => ({ ...f, ingredients: swap(f.ingredients, index, index - 1) }));
                     }}
                     onDown={() => {
                       pendingFocus.current = { selector: `[data-row-key="i${row.key}"] [data-action=down]`, fallback: `[data-row-key="i${row.key}"] [data-action=up]` };
+                      pendingMotion.current = { selector: `[data-row-key="i${row.key}"]`, kind: "flash" };
                       setForm((f) => ({ ...f, ingredients: swap(f.ingredients, index, index + 1) }));
                     }}
                     onInsert={() => {
                       const added = newIngredientRow();
                       pendingFocus.current = { selector: `[data-row-key="i${added.key}"] input` };
+                      pendingMotion.current = { selector: `[data-row-key="i${added.key}"]`, kind: "add" };
                       setForm((f) => ({ ...f, ingredients: insertAfter(f.ingredients, index, added) }));
                     }}
                     onRemove={() =>
-                      setForm((f) => ({ ...f, ingredients: f.ingredients.filter((r) => r.key !== row.key) }))
+                      removeRow("i", row.key, () =>
+                        setForm((f) => ({ ...f, ingredients: f.ingredients.filter((r) => r.key !== row.key) })),
+                      )
                     }
                   />
                 </div>
@@ -319,6 +346,7 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
           onClick={() => {
             const added = newIngredientRow();
             pendingFocus.current = { selector: `[data-row-key="i${added.key}"] input` };
+            pendingMotion.current = { selector: `[data-row-key="i${added.key}"]`, kind: "add" };
             setForm((f) => ({ ...f, ingredients: [...f.ingredients, added] }));
           }}
         >
@@ -349,19 +377,24 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
                   canRemove={form.steps.length > 1}
                   onUp={() => {
                     pendingFocus.current = { selector: `[data-row-key="s${row.key}"] [data-action=up]`, fallback: `[data-row-key="s${row.key}"] [data-action=down]` };
+                    pendingMotion.current = { selector: `[data-row-key="s${row.key}"]`, kind: "flash" };
                     setForm((f) => ({ ...f, steps: swap(f.steps, index, index - 1) }));
                   }}
                   onDown={() => {
                     pendingFocus.current = { selector: `[data-row-key="s${row.key}"] [data-action=down]`, fallback: `[data-row-key="s${row.key}"] [data-action=up]` };
+                    pendingMotion.current = { selector: `[data-row-key="s${row.key}"]`, kind: "flash" };
                     setForm((f) => ({ ...f, steps: swap(f.steps, index, index + 1) }));
                   }}
                   onInsert={() => {
                     const added = newStepRow();
                     pendingFocus.current = { selector: `[data-row-key="s${added.key}"] textarea` };
+                    pendingMotion.current = { selector: `[data-row-key="s${added.key}"]`, kind: "add" };
                     setForm((f) => ({ ...f, steps: insertAfter(f.steps, index, added) }));
                   }}
                   onRemove={() =>
-                    setForm((f) => ({ ...f, steps: f.steps.filter((r) => r.key !== row.key) }))
+                    removeRow("s", row.key, () =>
+                      setForm((f) => ({ ...f, steps: f.steps.filter((r) => r.key !== row.key) })),
+                    )
                   }
                 />
               </div>
@@ -379,6 +412,7 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
           onClick={() => {
             const added = newStepRow();
             pendingFocus.current = { selector: `[data-row-key="s${added.key}"] textarea` };
+            pendingMotion.current = { selector: `[data-row-key="s${added.key}"]`, kind: "add" };
             setForm((f) => ({ ...f, steps: [...f.steps, added] }));
           }}
         >
@@ -416,6 +450,17 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
   );
 }
 
+/** 現れるときに、ふわっと出る文字(入力の誤りの表示用) */
+function FadeIn({ as: Tag, className, children }: { as: "p" | "li"; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement & HTMLLIElement>(null);
+  useGSAP(() => fadeIn(ref.current), { scope: ref });
+  return (
+    <Tag ref={ref} className={className}>
+      {children}
+    </Tag>
+  );
+}
+
 function Field({ label, error, id, children }: { label: string; error?: string; id: TopField | string; children: ReactNode }) {
   return (
     <div>
@@ -423,7 +468,7 @@ function Field({ label, error, id, children }: { label: string; error?: string; 
         {label}
       </label>
       {children}
-      {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
+      {error && <FadeIn as="p" className="mt-1 text-sm text-destructive">{error}</FadeIn>}
     </div>
   );
 }
@@ -434,7 +479,7 @@ function RowErrors({ messages }: { messages: (string | undefined)[] }) {
   return (
     <ul className="mt-1 space-y-0.5 text-sm text-destructive">
       {shown.map((message) => (
-        <li key={message}>{message}</li>
+        <FadeIn as="li" key={message}>{message}</FadeIn>
       ))}
     </ul>
   );
@@ -455,19 +500,21 @@ type RowButtonsProps = {
 /** 各行の右の、↑ ↓ ＋ × の4つのボタン */
 function RowButtons(p: RowButtonsProps) {
   const base = "size-8 px-0";
+  // 細い文字だと見づらいので、線の太いアイコンにする(名前は aria-label が受け持つ)
+  const icon = { size: 18, strokeWidth: 2.75, "aria-hidden": true } as const;
   return (
     <div className="flex gap-1">
       <Button type="button" variant="outline" className={base} data-action="up" aria-label={`${p.label}を1つ上へ`} title="1つ上へ" disabled={!p.canUp} onClick={p.onUp}>
-        ↑
+        <ArrowUp {...icon} />
       </Button>
       <Button type="button" variant="outline" className={base} data-action="down" aria-label={`${p.label}を1つ下へ`} title="1つ下へ" disabled={!p.canDown} onClick={p.onDown}>
-        ↓
+        <ArrowDown {...icon} />
       </Button>
       <Button type="button" variant="outline" className={base} data-action="insert" aria-label={`${p.label}の下に行を追加`} title="下に行を追加" disabled={!p.canInsert} onClick={p.onInsert}>
-        ＋
+        <Plus {...icon} />
       </Button>
       <Button type="button" variant="outline" className={base} data-action="remove" aria-label={`${p.label}を削除`} title="この行を削除" disabled={!p.canRemove} onClick={p.onRemove}>
-        ×
+        <X {...icon} />
       </Button>
     </div>
   );
