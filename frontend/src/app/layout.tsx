@@ -4,7 +4,7 @@ import { Banners } from "@/components/banners";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "レシピ管理",
+  title: { default: "レシピ管理", template: "%s | レシピ管理" },
   description: "学習用のレシピ管理アプリ",
 };
 
