@@ -184,4 +184,26 @@ kuromoji の辞書は、mecab-ipadic-2.7.0-20070801 です。
 
 ## 画面のスクリーンショット
 
-機能ができたあとに追加します。
+手元で動かした画面です(見本のレシピは、すべて架空のものです)。AWS 上の画面は、フェーズ7のあとに追加します。
+
+### レシピの一覧
+![レシピの一覧](docs/images/list.png)
+
+### 検索の入力候補
+![検索の入力候補](docs/images/suggest.png)
+
+### レシピの詳細
+![レシピの詳細](docs/images/detail.png)
+
+### レシピの登録(入力済み)
+![レシピの登録](docs/images/form.png)
+
+### 入力の誤りの表示
+![入力の誤りの表示](docs/images/form-error.png)
+
+画像は、次のコマンドで撮り直せます(テスト用の DB に見本のデータを入れて、Chrome で撮ります。画面の中身だけを撮るので、アドレスバーは写りません)。
+
+```bash
+cd frontend
+npm run screenshots
+```
