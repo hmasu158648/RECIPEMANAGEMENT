@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { canAnimate, CLEAR, gsap } from "@/lib/motion";
 
 type Props = {
   open: boolean;
@@ -18,11 +19,27 @@ type Props = {
 export function ConfirmDialog({ open, message, yesLabel = "はい", noLabel = "いいえ", onYes, onNo }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
+  const wantOpen = useRef(open);
+
   useEffect(() => {
+    wantOpen.current = open;
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    gsap.killTweensOf(dialog);
+    if (open) {
+      if (!dialog.open) dialog.showModal();
+      if (canAnimate()) {
+        gsap.fromTo(dialog, { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.2, ease: "power2.out", clearProps: CLEAR });
+      }
+    } else if (dialog.open) {
+      // 消える動きのあとで閉じる(その間に開き直されたら、閉じない)
+      const finish = () => {
+        if (!wantOpen.current && dialog.open) dialog.close();
+        gsap.set(dialog, { clearProps: CLEAR });
+      };
+      if (canAnimate()) gsap.to(dialog, { opacity: 0, y: -8, duration: 0.15, ease: "power1.in", onComplete: finish });
+      else finish();
+    }
   }, [open]);
 
   return (

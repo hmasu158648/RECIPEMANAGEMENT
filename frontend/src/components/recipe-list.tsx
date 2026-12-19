@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { categoryIcon, SORT_OPTIONS, withIcon } from "@/lib/category";
 import { exportRecipes } from "@/lib/export";
 import { loadReader, readingOf } from "@/lib/reader";
+import { staggerIn, useGSAP } from "@/lib/motion";
 import { suggest, type Suggestion } from "@/lib/suggest";
 import type { Category, ExportRecipe, RecipeListItem, Sort } from "@/lib/types";
 
@@ -48,6 +49,16 @@ export function RecipeList() {
   const [open, setOpen] = useState(false); // 候補を出していてよいか(Esc、外を押す、選ぶ、で閉じる)
   const [active, setActive] = useState(-1); // ↑ ↓ で選んでいる候補(選んでいなければ -1)
   const [readerVersion, setReaderVersion] = useState(0); // 読みが使えるようになったら、候補を作り直す
+
+  // 一覧の中身(顔ぶれと並び)が変わったときだけ、行を順に出す。しおりの切り替えでは動かさない
+  const listRef = useRef<HTMLUListElement>(null);
+  const listKey = view.status === "ready" ? view.recipes.map((r) => r.id).join(",") : "";
+  useGSAP(
+    () => {
+      if (listKey && listRef.current) staggerIn(listRef.current.children, listRef.current.children.length);
+    },
+    { dependencies: [listKey] },
+  );
   const stopWaiting = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -330,7 +341,7 @@ export function RecipeList() {
           {view.recipes.length === 0 ? (
             <Empty noRecipesAtAll={view.total === 0} />
           ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            <ul ref={listRef} className="divide-y divide-border rounded-lg border border-border bg-card">
               {view.recipes.map((recipe) => (
                 <li key={recipe.id} className="flex items-center gap-1 pl-2">
                   <BookmarkButton

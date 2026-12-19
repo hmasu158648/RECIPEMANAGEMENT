@@ -19,6 +19,23 @@ test.beforeEach(async ({ request }) => {
 async function openList(page: Page) {
   await page.goto("/");
   await expect(count(page)).toHaveText("全部で 3件");
+  await settled(count(page));
+}
+
+// 画面が現れる動き(アニメーション)が終わって、位置が動かなくなるまで待つ
+async function settled(target: ReturnType<typeof count>) {
+  let previous: number | undefined;
+  await expect
+    .poll(
+      async () => {
+        const y = (await target.boundingBox())?.y;
+        const stable = y !== undefined && y === previous;
+        previous = y;
+        return stable;
+      },
+      { intervals: [150] },
+    )
+    .toBe(true);
 }
 
 test("先頭が一致する候補が、検索欄の下に重なって出る(下の一覧は押し下げられない)", async ({ page }) => {
