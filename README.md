@@ -119,6 +119,20 @@ http://localhost:3100 を開いて、レシピの一覧が出れば成功です(
 docker compose stop db
 ```
 
+### 起動し直す・止める(まとめて自動で)
+
+前回の画面や API が残っていて、ポートが使用中のときは、次のコマンドで、止めて起動し直せます。リポジトリ直下で実行します(Windows 用です)。
+
+```bash
+node scripts/dev-restart.mjs           # MySQL・API・画面を、すべて起動し直す
+node scripts/dev-restart.mjs api       # API(8100)だけ
+node scripts/dev-restart.mjs web       # 画面(3100)だけ
+node scripts/dev-restart.mjs db        # MySQL(3307)だけ
+node scripts/dev-restart.mjs stop      # すべて止める(MySQL のデータは残ります)
+```
+
+止める相手は、このアプリの API(uvicorn)と画面(next)だけです。別のアプリがポートを使っているときは、止めずに知らせます。ログは `.dev-logs/` に出ます(Git には入りません)。
+
 ### テストと確認
 
 ```bash
