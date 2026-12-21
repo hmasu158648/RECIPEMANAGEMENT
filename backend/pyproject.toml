@@ -1,0 +1,45 @@
+# 開発のときの、コードの検査の設定。API の動きには影響しない。
+# 実行: backend フォルダで
+#   .venv/Scripts/python.exe -m ruff check .      (書き方の検査)
+#   .venv/Scripts/python.exe -m ruff format .     (整形)
+#   .venv/Scripts/python.exe -m mypy app          (型の検査)
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle(書き方の基本)
+    "F",       # pyflakes(未使用の変数、import など)
+    "I",       # import の並び順
+    "B",       # bugbear(ありがちな誤り)
+    "UP",      # 新しい Python の書き方
+    "SIM",     # 簡単にできる書き換え
+    "C4",      # comprehension(内包表記)
+    "PT",      # pytest の書き方
+    "RUF",     # ruff 独自の検査
+]
+ignore = [
+    # 日本語の全角の記号(「、」「(」など)を、紛らわしい文字として警告するため
+    "RUF001", "RUF002", "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# 移行ファイル(Alembic)は、長い行を許す
+"alembic/versions/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+plugins = ["pydantic.mypy"]
+strict_optional = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+files = ["app"]
+
+[[tool.mypy.overrides]]
+# alembic の設定ファイルは、検査の対象にしない
+module = ["alembic.*"]
+ignore_errors = true

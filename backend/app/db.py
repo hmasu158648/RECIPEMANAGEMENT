@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import URL, Engine, create_engine
@@ -26,7 +27,7 @@ def get_engine() -> Engine:
     return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
 
 
-def get_session(engine: Engine = Depends(get_engine)) -> Iterator[Session]:
+def get_session(engine: Annotated[Engine, Depends(get_engine)]) -> Iterator[Session]:
     """リクエストごとの DB の作業単位。終わったら必ず閉じる。"""
     with Session(engine) as session:
         yield session

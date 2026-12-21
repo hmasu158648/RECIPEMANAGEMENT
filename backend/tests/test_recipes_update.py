@@ -47,6 +47,7 @@ def count(test_engine, table):
 
 # ---------- 編集(PUT) ----------
 
+
 def test_update_replaces_all_fields_ingredients_and_steps(client):
     recipe = create(client)
     changed = body(
@@ -129,6 +130,7 @@ def test_update_of_an_unknown_or_invalid_id_is_404(client, recipe_id):
 
 # ---------- 削除(DELETE) ----------
 
+
 def test_delete_removes_the_recipe_with_its_ingredients_and_steps(client, test_engine):
     keep = create(client, name="残す")
     gone = create(client, name="消す")
@@ -150,6 +152,7 @@ def test_delete_of_an_unknown_or_invalid_id_is_404(client, recipe_id):
 
 
 # ---------- お気に入り(PATCH) ----------
+
 
 def test_favorite_can_be_turned_on_and_off_and_updated_at_does_not_change(client, test_engine):
     recipe = create(client)
@@ -179,7 +182,9 @@ def test_favorite_is_reflected_in_the_favorite_filter(client):
     assert [r["name"] for r in found] == ["肉じゃが"]
 
 
-@pytest.mark.parametrize("payload", [{}, {"is_favorite": "true"}, {"is_favorite": 1}, {"is_favorite": None}])
+@pytest.mark.parametrize(
+    "payload", [{}, {"is_favorite": "true"}, {"is_favorite": 1}, {"is_favorite": None}]
+)
 def test_favorite_requires_true_or_false(client, payload):
     recipe = create(client)
 
@@ -198,6 +203,7 @@ def test_favorite_of_an_unknown_or_invalid_id_is_404(client, recipe_id):
 
 # ---------- 書き出し(GET /export) ----------
 
+
 def test_export_is_not_taken_as_an_id_and_empty_is_an_empty_array(client):
     response = client.get("/api/recipes/export")
 
@@ -207,7 +213,9 @@ def test_export_is_not_taken_as_an_id_and_empty_is_an_empty_array(client):
 
 def test_export_has_every_recipe_oldest_first_without_ids_and_dates(client):
     first = create(client, name="古い")
-    create(client, name="新しい", category_id=3, ingredients=[{"name": "水"}], steps=[{"body": "注ぐ"}])
+    create(
+        client, name="新しい", category_id=3, ingredients=[{"name": "水"}], steps=[{"body": "注ぐ"}]
+    )
     client.patch(f"/api/recipes/{first['id']}/favorite", json={"is_favorite": True})
 
     response = client.get("/api/recipes/export")

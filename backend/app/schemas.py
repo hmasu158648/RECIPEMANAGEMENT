@@ -1,4 +1,6 @@
-"""API で受け取る形と、返す形。仕様は docs/design/api.md、入力の条件は docs/design/database.md の3章。
+"""API で受け取る形と、返す形。
+
+仕様は docs/design/api.md、入力の条件は docs/design/database.md の3章。
 
 入力の検査の文章は、日本語で ValueError に渡す(errors.py が、422 の message にする)。
 """
@@ -18,14 +20,34 @@ from pydantic import (
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 UNITS = (
-    "g", "kg", "ml", "L", "小さじ", "大さじ", "カップ", "杯", "個", "本", "枚",
-    "かけ", "ブロック", "箱", "袋", "パック", "缶", "丁", "束", "少々", "適量",
+    "g",
+    "kg",
+    "ml",
+    "L",
+    "小さじ",
+    "大さじ",
+    "カップ",
+    "杯",
+    "個",
+    "本",
+    "枚",
+    "かけ",
+    "ブロック",
+    "箱",
+    "袋",
+    "パック",
+    "缶",
+    "丁",
+    "束",
+    "少々",
+    "適量",
 )
 # 数量を入れない単位
 NO_QUANTITY_UNITS = ("少々", "適量")
 
 
 # ---------- 入力の検査に使う小さな部品 ----------
+
 
 def _trim(value: Any) -> Any:
     """文字列は、前後の空白(全角を含む)を除く。空なら None。文字列でなければ、そのまま返す。"""
@@ -34,17 +56,24 @@ def _trim(value: Any) -> Any:
     return value
 
 
-def _text(value: Any, label: str, limit: int, required: bool = False) -> str | None:
+def _optional_text(value: Any, label: str, limit: int) -> str | None:
+    """任意の文字の項目。空なら None。長すぎれば ValueError。"""
     value = _trim(value)
     if value is None:
-        if required:
-            raise ValueError(f"{label}を入力してください")
         return None
     if not isinstance(value, str):
         raise ValueError(f"{label}は文字で入力してください")
     if len(value) > limit:
         raise ValueError(f"{label}は{limit}文字以内で入力してください")
     return value
+
+
+def _required_text(value: Any, label: str, limit: int) -> str:
+    """必須の文字の項目。空なら ValueError。"""
+    text = _optional_text(value, label, limit)
+    if text is None:
+        raise ValueError(f"{label}を入力してください")
+    return text
 
 
 def _whole_number(value: Any, label: str, low: int, high: int) -> int | None:
@@ -65,7 +94,8 @@ def _decimal(value: Any, label: str, high: Decimal, places: int) -> Decimal | No
     number = Decimal(str(value))  # float の誤差を避けるため、文字を経由する
     if not number.is_finite() or number <= 0 or number > high:
         raise ValueError(message)
-    if number.as_tuple().exponent < -places:
+    exponent = number.as_tuple().exponent  # 有限の数なので、整数(小数の桁数のマイナス)
+    if isinstance(exponent, int) and exponent < -places:
         raise ValueError(message)
     return number
 
@@ -77,7 +107,9 @@ def _json_number(value: Decimal | None) -> int | float | None:
     return int(value) if value == value.to_integral_value() else float(value)
 
 
-JsonNumber = Annotated[Decimal | None, PlainSerializer(_json_number, return_type=int | float | None)]
+JsonNumber = Annotated[
+    Decimal | None, PlainSerializer(_json_number, return_type=int | float | None)
+]
 
 
 def _utc_seconds(value: datetime) -> str:
@@ -98,6 +130,7 @@ def _error_at(loc: tuple, message: str, value: Any) -> ValidationError:
 
 # ---------- 入力 ----------
 
+
 class IngredientIn(BaseModel):
     # 項目が送られなかったときも検査して、「入力してください」の理由を返す
     model_config = ConfigDict(validate_default=True)
@@ -110,7 +143,7 @@ class IngredientIn(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def check_name(cls, value: Any) -> str:
-        return _text(value, "材料名", 100, required=True)
+        return _required_text(value, "材料名", 100)
 
     @field_validator("quantity", mode="before")
     @classmethod
@@ -150,7 +183,7 @@ class StepIn(BaseModel):
     @field_validator("body", mode="before")
     @classmethod
     def check_body(cls, value: Any) -> str:
-        return _text(value, "手順", 500, required=True)
+        return _required_text(value, "手順", 500)
 
 
 class RecipeIn(BaseModel):
@@ -158,7 +191,8 @@ class RecipeIn(BaseModel):
     model_config = ConfigDict(validate_default=True)
 
     name: str = ""
-    category_id: int | None = None
+    # 未指定(None)は、check_category が「カテゴリを選んでください」にする。検査のあとは、必ず整数
+    category_id: int = None  # type: ignore[assignment]
     description: str | None = None
     cook_minutes: int | None = None
     servings: int | None = None
@@ -168,7 +202,7 @@ class RecipeIn(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def check_name(cls, value: Any) -> str:
-        return _text(value, "レシピ名", 100, required=True)
+        return _required_text(value, "レシピ名", 100)
 
     @field_validator("category_id", mode="before")
     @classmethod
@@ -180,7 +214,7 @@ class RecipeIn(BaseModel):
     @field_validator("description", mode="before")
     @classmethod
     def check_description(cls, value: Any) -> str | None:
-        return _text(value, "説明", 1000)
+        return _optional_text(value, "説明", 1000)
 
     @field_validator("cook_minutes", mode="before")
     @classmethod
@@ -208,6 +242,7 @@ class RecipeIn(BaseModel):
 
 
 # ---------- 出力 ----------
+
 
 class CategoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -262,7 +297,8 @@ class RecipeListItem(BaseModel):
 class FavoriteIn(BaseModel):
     model_config = ConfigDict(validate_default=True)
 
-    is_favorite: bool | None = None
+    # 未指定(None)は、check_is_favorite が弾く。検査のあとは、必ず true か false
+    is_favorite: bool = None  # type: ignore[assignment]
 
     @field_validator("is_favorite", mode="before")
     @classmethod

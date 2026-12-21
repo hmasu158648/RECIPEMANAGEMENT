@@ -91,7 +91,9 @@ def list_recipes(
     sort: str = "newest",
 ) -> list[Recipe]:
     if sort not in SORTS:
-        raise InputError("sort", "並び順は、newest、oldest、name、cook_minutes のどれかにしてください")
+        raise InputError(
+            "sort", "並び順は、newest、oldest、name、cook_minutes のどれかにしてください"
+        )
 
     conditions = []
     for term in _search_terms(q):

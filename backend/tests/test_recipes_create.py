@@ -30,6 +30,7 @@ def errors_of(response):
 
 # ---------- 登録できる場合 ----------
 
+
 def test_create_returns_201_and_the_saved_recipe(client):
     response = client.post("/api/recipes", json=valid(description="  煮物  "))
 
@@ -42,14 +43,21 @@ def test_create_returns_201_and_the_saved_recipe(client):
     assert body["cook_minutes"] == 30
     assert body["servings"] == 2
     assert body["is_favorite"] is False
-    assert body["ingredients"] == [{"name": "じゃがいも", "quantity": 3, "unit": "個", "grams": 450}]
+    assert body["ingredients"] == [
+        {"name": "じゃがいも", "quantity": 3, "unit": "個", "grams": 450}
+    ]
     assert body["steps"] == [{"body": "材料を切る"}]
 
 
 def test_text_is_trimmed_including_full_width_spaces_and_blank_optional_text_becomes_null(client):
     body = client.post(
         "/api/recipes",
-        json=valid(name="　肉じゃが　", description="   ", ingredients=[{"name": " 牛肉 "}], steps=[{"body": "　煮る "}]),
+        json=valid(
+            name="　肉じゃが　",
+            description="   ",
+            ingredients=[{"name": " 牛肉 "}],
+            steps=[{"body": "　煮る "}],
+        ),
     ).json()
 
     assert body["name"] == "肉じゃが"
@@ -61,7 +69,12 @@ def test_text_is_trimmed_including_full_width_spaces_and_blank_optional_text_bec
 def test_optional_fields_can_be_omitted(client):
     body = client.post(
         "/api/recipes",
-        json={"name": "水", "category_id": 6, "ingredients": [{"name": "水"}], "steps": [{"body": "注ぐ"}]},
+        json={
+            "name": "水",
+            "category_id": 6,
+            "ingredients": [{"name": "水"}],
+            "steps": [{"body": "注ぐ"}],
+        },
     ).json()
 
     assert body["description"] is None
@@ -121,7 +134,8 @@ def test_limits_are_accepted_at_the_boundary(client):
         description="い" * 1000,
         cook_minutes=1440,
         servings=100,
-        ingredients=[{"name": "う" * 100, "quantity": 99999.99, "unit": "g", "grams": 999999.9}] * 50,
+        ingredients=[{"name": "う" * 100, "quantity": 99999.99, "unit": "g", "grams": 999999.9}]
+        * 50,
         steps=[{"body": "え" * 500}] * 50,
     )
 
@@ -138,6 +152,7 @@ def test_detail_returns_the_same_content(client):
 
 
 # ---------- 登録できない場合 ----------
+
 
 @pytest.mark.parametrize(
     ("changes", "field", "message"),
@@ -162,7 +177,11 @@ def test_detail_returns_the_same_content(client):
         ({"steps": [{"body": " "}]}, "steps.0.body", "手順を入力してください"),
         ({"ingredients": [{"name": "あ" * 101}]}, "ingredients.0.name", "100文字以内"),
         ({"ingredients": [{"name": " "}]}, "ingredients.0.name", "材料名を入力してください"),
-        ({"ingredients": [{"name": "水", "unit": "リットル"}]}, "ingredients.0.unit", "一覧から選んで"),
+        (
+            {"ingredients": [{"name": "水", "unit": "リットル"}]},
+            "ingredients.0.unit",
+            "一覧から選んで",
+        ),
     ],
 )
 def test_invalid_input_is_422_with_the_field_and_a_reason(client, changes, field, message):
@@ -215,6 +234,7 @@ def test_a_rejected_request_registers_nothing(client, test_engine):
 
 # ---------- 存在しない番号 ----------
 
+
 @pytest.mark.parametrize("recipe_id", ["99999", "0", "-1", "abc", "1.5", "18446744073709551616"])
 def test_detail_of_an_unknown_or_invalid_id_is_404(client, recipe_id):
     response = client.get(f"/api/recipes/{recipe_id}")
@@ -224,6 +244,7 @@ def test_detail_of_an_unknown_or_invalid_id_is_404(client, recipe_id):
 
 
 # ---------- 安全 ----------
+
 
 def test_json_body_sent_as_text_plain_is_rejected(client):
     response = client.post(

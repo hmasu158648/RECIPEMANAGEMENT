@@ -140,6 +140,11 @@ node scripts/dev-restart.mjs stop      # すべて止める(MySQL のデータ�
 cd backend
 .venv/Scripts/python.exe -m pytest
 
+# API のコードの検査(設定は backend/pyproject.toml)
+.venv/Scripts/python.exe -m ruff check .         # 書き方の検査
+.venv/Scripts/python.exe -m ruff format --check . # 整形のずれの検査(直すときは --check を外す)
+.venv/Scripts/python.exe -m mypy                 # 型の検査
+
 # 画面の文法チェックと、本番用のビルド
 cd frontend
 npm run lint

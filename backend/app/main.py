@@ -1,6 +1,7 @@
 """API の入口。仕様は docs/design/api.md。"""
 
 import logging
+from typing import Annotated
 
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
@@ -20,7 +21,7 @@ app.include_router(recipes.router)
 
 
 @app.get("/api/health")
-def health(engine: Engine = Depends(get_engine)) -> JSONResponse:
+def health(engine: Annotated[Engine, Depends(get_engine)]) -> JSONResponse:
     """API が動いていて、DB に接続できるかを返す。"""
     try:
         with engine.connect() as connection:
