@@ -1,7 +1,6 @@
 """Alembic の実行環境。接続先は、アプリと同じ設定(app/db.py)を使う。"""
 
 from alembic import context
-
 from app.db import get_engine
 from app.models import Base
 

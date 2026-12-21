@@ -29,10 +29,13 @@ def search(client, q, **params):
 def set_favorite(test_engine, recipe_id):
     # お気に入りの API は、このあとの PR で作る。ここでは、DB に直接書く
     with test_engine.begin() as connection:
-        connection.execute(text("UPDATE recipes SET is_favorite = TRUE WHERE id = :id"), {"id": recipe_id})
+        connection.execute(
+            text("UPDATE recipes SET is_favorite = TRUE WHERE id = :id"), {"id": recipe_id}
+        )
 
 
 # ---------- 一覧 ----------
+
 
 def test_empty_list_is_an_empty_array(client):
     response = client.get("/api/recipes")
@@ -63,6 +66,7 @@ def test_default_order_is_newest_first(client):
 
 
 # ---------- 検索(F-08) ----------
+
 
 def test_search_by_part_of_recipe_name_or_ingredient_name(client):
     add(client, "肉じゃが", ["じゃがいも", "牛肉"])
@@ -156,6 +160,7 @@ def test_sql_in_the_query_is_just_text(client):
 
 # ---------- 絞り込み(F-06、F-07) ----------
 
+
 def test_filter_by_category(client):
     add(client, "主菜のA", category_id=1)
     add(client, "副菜のB", category_id=2)
@@ -177,7 +182,10 @@ def test_filter_favorites_only(client, test_engine):
     set_favorite(test_engine, add(client, "お気に入り"))
 
     assert names(client.get("/api/recipes", params={"favorite": "true"})) == ["お気に入り"]
-    assert sorted(names(client.get("/api/recipes", params={"favorite": "false"}))) == ["お気に入り", "ふつう"]
+    assert sorted(names(client.get("/api/recipes", params={"favorite": "false"}))) == [
+        "お気に入り",
+        "ふつう",
+    ]
     assert sorted(names(client.get("/api/recipes"))) == ["お気に入り", "ふつう"]
 
 
@@ -187,12 +195,15 @@ def test_search_category_and_favorite_are_combined_with_and(client, test_engine)
     set_favorite(test_engine, add(client, "鶏の副菜", ["鶏肉"], category_id=2))
     set_favorite(test_engine, add(client, "豚の主菜", ["豚肉"], category_id=1))
 
-    response = client.get("/api/recipes", params={"q": "鶏肉", "category_id": 1, "favorite": "true"})
+    response = client.get(
+        "/api/recipes", params={"q": "鶏肉", "category_id": 1, "favorite": "true"}
+    )
 
     assert names(response) == ["鶏の主菜"]
 
 
 # ---------- 並び替え(F-11) ----------
+
 
 def test_sort_newest_and_oldest(client):
     for name in ("A", "B", "C"):

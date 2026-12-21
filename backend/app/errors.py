@@ -1,6 +1,7 @@
 """エラーの応答を、API 設計の4章の形にそろえる。内部情報は、応答に出さない。"""
 
 import logging
+from typing import cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -37,8 +38,10 @@ def _message(error: dict) -> str:
     return INVALID_MESSAGE
 
 
-async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-    errors = exc.errors()
+# Starlette の add_exception_handler は、引数の型を Exception と決めているため、
+# 受け取ったあとで、本来の型に絞る(cast)。
+async def handle_validation_error(request: Request, exc: Exception) -> JSONResponse:
+    errors = cast(RequestValidationError, exc).errors()
     # {id} が正の整数でない(0、-1、abc、1.5 など)ときは、422 ではなく 404
     if any(error["loc"][0] == "path" for error in errors):
         return JSONResponse(status_code=404, content={"message": NOT_FOUND_MESSAGE})
@@ -46,13 +49,14 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     return JSONResponse(status_code=422, content={"errors": body})
 
 
-async def handle_not_found(request: Request, exc: RecipeNotFoundError) -> JSONResponse:
+async def handle_not_found(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=404, content={"message": NOT_FOUND_MESSAGE})
 
 
-async def handle_input_error(request: Request, exc: InputError) -> JSONResponse:
+async def handle_input_error(request: Request, exc: Exception) -> JSONResponse:
+    error = cast(InputError, exc)
     return JSONResponse(
-        status_code=422, content={"errors": [{"field": exc.field, "message": exc.message}]}
+        status_code=422, content={"errors": [{"field": error.field, "message": error.message}]}
     )
 
 

@@ -2,3 +2,6 @@
 -r requirements.txt
 pytest==9.2.0
 httpx2==2.18.1
+# コードの検査(書き方と型)。設定は pyproject.toml
+ruff==0.17.8
+mypy==2.5.0
