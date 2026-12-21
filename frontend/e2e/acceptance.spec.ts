@@ -43,7 +43,6 @@ test.beforeEach(async ({ request }) => {
   await resetRecipes(request);
 });
 
-const names = (page: Page) => page.locator("ul.divide-y > li a").evaluateAll((links) => links.map((a) => (a.textContent ?? "").replace(/^\S*\s/, "").split(/(主菜|副菜|汁物|主食|デザート|その他)/)[0].trim()));
 const rowLink = (page: Page, name: string) => page.getByRole("link", { name: new RegExp(name) });
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ });
 
