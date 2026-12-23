@@ -83,6 +83,10 @@
       "PowerShell(terraform*destroy*)",
       "Bash(terraform*state*)",
       "PowerShell(terraform*state*)",
+      "Bash(*aws.mjs up*)",
+      "Bash(*aws.mjs down*)",
+      "PowerShell(*aws.mjs up*)",
+      "PowerShell(*aws.mjs down*)",
       "Bash(aws*)",
       "PowerShell(aws*)"
     ],

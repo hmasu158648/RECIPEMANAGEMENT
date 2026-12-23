@@ -57,6 +57,25 @@ run "free_tier_and_safety" {
   }
 }
 
+run "auto_setup" {
+  command = plan
+
+  assert {
+    condition     = strcontains(aws_instance.app.user_data, "systemctl enable --now nginx")
+    error_message = "最初の起動で、nginx を入れて起動してください。"
+  }
+
+  assert {
+    condition     = startswith(aws_instance.app.user_data, "#!/bin/bash\n") && !strcontains(aws_instance.app.user_data, "\r")
+    error_message = "user_data は #!/bin/bash で始め、改行を LF にしてください(CRLF では EC2 で動かない)。"
+  }
+
+  assert {
+    condition     = aws_instance.app.user_data_replace_on_change
+    error_message = "user_data を変えたら、EC2 を作り直す設定にしてください。"
+  }
+}
+
 run "rejects_everyone" {
   command = plan
 

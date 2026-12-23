@@ -72,7 +72,18 @@ resource "aws_instance" "app" {
     http_tokens = "required"
   }
 
+  # 最初の起動のときに、nginx などを自動で入れる。改行は、Linux で動く LF にそろえる
+  user_data = replace(file("${path.module}/user_data.sh"), "\r\n", "\n")
+  # 内容を書き換えたら、EC2 を作り直す(作り直さないと、新しい内容が実行されない)
+  user_data_replace_on_change = true
+
   tags = { Name = local.name }
+
+  # 起動してすぐソフトを取得するので、インターネットへの経路と許可を、先に作る
+  depends_on = [
+    aws_route_table_association.public,
+    aws_vpc_security_group_egress_rule.ec2,
+  ]
 
   lifecycle {
     # 新しい AMI が出ても、EC2 を作り直さない(中に入れたものが消えるのを防ぐ)
