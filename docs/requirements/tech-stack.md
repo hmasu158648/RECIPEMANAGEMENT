@@ -2,8 +2,8 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.8 |
-| 更新日 | 2026-12-22 |
+| 版 | 0.9 |
+| 更新日 | 2026-12-23 |
 | 状態 | 確認待ち |
 | 上位文書 | [要件定義書](requirements.md) |
 
@@ -35,6 +35,7 @@
 | ビルド | Node.js | 26 LTS | PC だけで使う |
 | Web サーバー | nginx | OS のパッケージの版 | 画面の配信と `/api` の中継 |
 | インフラの定義 | Terraform | 1.17(手元は 1.17.2) | AWS の構成をコードで書く |
+| Terraform の AWS 用の部品 | AWS プロバイダー(`hashicorp/aws`) | 6.75(2026-12-23 に確認。まだ導入していない) | Terraform から AWS を操作する。DB のパスワードを保存しない `password_wo` は、5.88.0 以上で使える |
 
 ### 確認元
 
@@ -52,6 +53,8 @@
 | [shadcn/ui の公式ドキュメント](https://ui.shadcn.com/docs/installation/next) | Tailwind CSS 4、React 19 への対応、`init` の内容 |
 | [kuromoji.js の `NOTICE.md`](https://github.com/patdx/kuromoji.js/blob/main/NOTICE.md) | 辞書の著作権表示 |
 | 導入したパッケージの `package.json`(2026-12-20) | Playwright(`@playwright/test`、`playwright-core`)の版とライセンス(Apache-2.0) |
+| [Terraform の公式説明(書き込み専用の引数)](https://developer.hashicorp.com/terraform/language/manage-sensitive-data/write-only)、[変数](https://developer.hashicorp.com/terraform/language/block/variable)(2026-12-23) | 書き込み専用の引数は 1.11 以上、`ephemeral` の変数は 1.10 以上。`tfstate` と `plan` に保存されないこと |
+| [AWS プロバイダーの変更履歴(5系)](https://github.com/hashicorp/terraform-provider-aws/blob/release/5.x/CHANGELOG.md)、[6系への更新の案内](https://github.com/hashicorp/terraform-provider-aws/blob/main/website/docs/guides/version-6-upgrade.html.markdown)、[`aws_db_instance` の説明](https://github.com/hashicorp/terraform-provider-aws/blob/main/website/docs/r/db_instance.html.markdown)(2026-12-23) | `password_wo` が 5.88.0 で追加されたこと、使い方、6系の変更点 |
 
 ### ESLint の版と、残る警告
 ESLint 9 系は 2026-08-06 から EOL(サポート終了)のため、現行の 10.16.0 を使います。
@@ -80,7 +83,7 @@ ESLint 9 系は 2026-08-06 から EOL(サポート終了)のため、現行の 1
 
 | 項目 | 確認する時期 |
 |---|---|
-| AWS プロバイダー(Terraform の AWS 用の部品)の版と、`password_wo` に必要な条件 | フェーズ6の前に、公式情報で確認 |
+| AWS プロバイダー 6系が求める、Terraform の最低の版(公式のページに記載が見つからない) | フェーズ6の段階1で、`terraform init` で確認 |
 | `globals.css` の `--font-sans` が、自分自身を参照する形になっている(shadcn の `init` が生成)。文字のフォントが、意図どおりか | フェーズ5の画面の実装で確認し、直す |
 | GSAP を、Next.js の静的エクスポートで使う動き(`useGSAP`、動きを減らす設定の `gsap.matchMedia()`) | フェーズ5で、画面を作りながら確認(公式の文書には、静的エクスポートの記載がない) |
 | RDS で実際に選べる MySQL 8.4 の版 | フェーズ6で、AWS CLI で確認 |
