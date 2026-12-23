@@ -2,7 +2,7 @@
 # 実行: backend フォルダで
 #   .venv/Scripts/python.exe -m ruff check .      (書き方の検査)
 #   .venv/Scripts/python.exe -m ruff format .     (整形)
-#   .venv/Scripts/python.exe -m mypy app          (型の検査)
+#   .venv/Scripts/python.exe -m mypy              (型の検査)
 
 [tool.ruff]
 line-length = 100
@@ -37,7 +37,7 @@ strict_optional = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 check_untyped_defs = true
-files = ["app"]
+files = ["app", "scripts"]
 
 [[tool.mypy.overrides]]
 # alembic の設定ファイルは、検査の対象にしない
