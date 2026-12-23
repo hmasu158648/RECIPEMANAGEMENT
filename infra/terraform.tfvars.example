@@ -1,0 +1,8 @@
+# 使い方: このファイルを terraform.tfvars という名前でコピーして、自分の値に書き換える。
+# terraform.tfvars は Git に入れない。
+
+# 自分のグローバル IP(下は、説明用の架空の値)
+my_ip = "203.0.113.10"
+
+# SSH の公開鍵の場所。~/.ssh/recipeapp.pub のままなら、書かなくてよい
+# public_key_path = "~/.ssh/recipeapp.pub"
