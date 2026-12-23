@@ -1,0 +1,578 @@
+[
+  {
+    "name": "ほうれん草のおひたし",
+    "category": "副菜",
+    "description": null,
+    "cook_minutes": 10,
+    "servings": 2,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "ほうれん草",
+        "quantity": 1,
+        "unit": "袋",
+        "grams": null
+      },
+      {
+        "name": "しょうゆ",
+        "quantity": 1,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "かつお節",
+        "quantity": null,
+        "unit": "適量",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "ほうれん草をゆでる"
+      },
+      {
+        "body": "水気を絞って、食べやすい長さに切る"
+      },
+      {
+        "body": "しょうゆとかつお節をかける"
+      }
+    ]
+  },
+  {
+    "name": "肉じゃが",
+    "category": "主菜",
+    "description": "ほくほくのじゃがいもと牛肉の定番の煮物。",
+    "cook_minutes": 30,
+    "servings": 2,
+    "is_favorite": true,
+    "ingredients": [
+      {
+        "name": "じゃがいも",
+        "quantity": 3,
+        "unit": "個",
+        "grams": 450
+      },
+      {
+        "name": "牛肉",
+        "quantity": 200,
+        "unit": "g",
+        "grams": null
+      },
+      {
+        "name": "玉ねぎ",
+        "quantity": 1,
+        "unit": "個",
+        "grams": null
+      },
+      {
+        "name": "にんじん",
+        "quantity": 0.5,
+        "unit": "本",
+        "grams": null
+      },
+      {
+        "name": "しょうゆ",
+        "quantity": 2,
+        "unit": "大さじ",
+        "grams": 36
+      },
+      {
+        "name": "砂糖",
+        "quantity": 1.5,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "だし汁",
+        "quantity": 1.5,
+        "unit": "カップ",
+        "grams": null
+      },
+      {
+        "name": "サラダ油",
+        "quantity": null,
+        "unit": "少々",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "じゃがいもと玉ねぎ、にんじんを食べやすい大きさに切る"
+      },
+      {
+        "body": "鍋に油を熱し、牛肉を炒める"
+      },
+      {
+        "body": "野菜を加えて全体に油がなじむまで炒める"
+      },
+      {
+        "body": "だし汁と調味料を加え、落としぶたをして15分煮る"
+      },
+      {
+        "body": "火を止めて味をなじませる"
+      }
+    ]
+  },
+  {
+    "name": "鶏の照り焼き",
+    "category": "主菜",
+    "description": null,
+    "cook_minutes": 20,
+    "servings": 2,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "鶏もも肉",
+        "quantity": 1,
+        "unit": "枚",
+        "grams": 300
+      },
+      {
+        "name": "しょうゆ",
+        "quantity": 2,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "みりん",
+        "quantity": 2,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "酒",
+        "quantity": 1,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "砂糖",
+        "quantity": 1,
+        "unit": "小さじ",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "鶏肉の厚みをそろえ、皮目をフォークで刺す"
+      },
+      {
+        "body": "皮目から焼き、焼き色がついたら裏返す"
+      },
+      {
+        "body": "調味料を加え、たれをからめる"
+      }
+    ]
+  },
+  {
+    "name": "カレーライス",
+    "category": "主菜",
+    "description": "野菜たっぷりの家庭のカレー。1日おくとさらにおいしい。",
+    "cook_minutes": 60,
+    "servings": 4,
+    "is_favorite": true,
+    "ingredients": [
+      {
+        "name": "豚肉",
+        "quantity": 300,
+        "unit": "g",
+        "grams": null
+      },
+      {
+        "name": "玉ねぎ",
+        "quantity": 2,
+        "unit": "個",
+        "grams": null
+      },
+      {
+        "name": "じゃがいも",
+        "quantity": 2,
+        "unit": "個",
+        "grams": null
+      },
+      {
+        "name": "にんじん",
+        "quantity": 1,
+        "unit": "本",
+        "grams": null
+      },
+      {
+        "name": "カレールー",
+        "quantity": 1,
+        "unit": "箱",
+        "grams": null
+      },
+      {
+        "name": "水",
+        "quantity": 3,
+        "unit": "カップ",
+        "grams": null
+      },
+      {
+        "name": "塩",
+        "quantity": null,
+        "unit": "少々",
+        "grams": null
+      },
+      {
+        "name": "ごはん",
+        "quantity": null,
+        "unit": "適量",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "具材を一口大に切る"
+      },
+      {
+        "body": "玉ねぎをきつね色になるまで炒める"
+      },
+      {
+        "body": "肉と野菜を加えて炒める"
+      },
+      {
+        "body": "水を加えてあくを取り、20分煮る"
+      },
+      {
+        "body": "火を止めてルーを溶かし、5分煮込む"
+      },
+      {
+        "body": "ごはんと一緒に盛る"
+      }
+    ]
+  },
+  {
+    "name": "きんぴらごぼう",
+    "category": "副菜",
+    "description": null,
+    "cook_minutes": 15,
+    "servings": 3,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "ごぼう",
+        "quantity": 1,
+        "unit": "本",
+        "grams": null
+      },
+      {
+        "name": "にんじん",
+        "quantity": 0.5,
+        "unit": "本",
+        "grams": null
+      },
+      {
+        "name": "ごま油",
+        "quantity": 1,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "しょうゆ",
+        "quantity": 1.5,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "みりん",
+        "quantity": 1,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "白ごま",
+        "quantity": null,
+        "unit": "適量",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "ごぼうとにんじんを千切りにする"
+      },
+      {
+        "body": "ごぼうを水にさらして水気を切る"
+      },
+      {
+        "body": "ごま油で炒め、調味料を加えて汁気がなくなるまで炒める"
+      },
+      {
+        "body": "白ごまをふる"
+      }
+    ]
+  },
+  {
+    "name": "豆腐とわかめのみそ汁",
+    "category": "汁物",
+    "description": "朝ごはんの定番。",
+    "cook_minutes": 10,
+    "servings": 2,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "豆腐",
+        "quantity": 0.5,
+        "unit": "丁",
+        "grams": null
+      },
+      {
+        "name": "乾燥わかめ",
+        "quantity": 1,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "だし汁",
+        "quantity": 2,
+        "unit": "カップ",
+        "grams": null
+      },
+      {
+        "name": "みそ",
+        "quantity": 2,
+        "unit": "大さじ",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "だし汁を温める"
+      },
+      {
+        "body": "豆腐とわかめを加えてひと煮立ちさせる"
+      },
+      {
+        "body": "火を弱め、みそを溶き入れる"
+      }
+    ]
+  },
+  {
+    "name": "ペペロンチーノ",
+    "category": "主食",
+    "description": null,
+    "cook_minutes": 15,
+    "servings": 1,
+    "is_favorite": true,
+    "ingredients": [
+      {
+        "name": "スパゲッティ",
+        "quantity": 100,
+        "unit": "g",
+        "grams": null
+      },
+      {
+        "name": "にんにく",
+        "quantity": 2,
+        "unit": "かけ",
+        "grams": null
+      },
+      {
+        "name": "赤唐辛子",
+        "quantity": 1,
+        "unit": "本",
+        "grams": null
+      },
+      {
+        "name": "オリーブオイル",
+        "quantity": 3,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "塩",
+        "quantity": null,
+        "unit": "少々",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "塩を入れた湯でスパゲッティをゆでる"
+      },
+      {
+        "body": "にんにくと唐辛子を弱火でじっくり熱して香りを出す"
+      },
+      {
+        "body": "ゆで汁を少し加えて乳化させ、ゆでた麺をからめる"
+      }
+    ]
+  },
+  {
+    "name": "焼きりんご",
+    "category": "デザート",
+    "description": "シナモンの香りのやさしいデザート。",
+    "cook_minutes": 40,
+    "servings": 2,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "りんご",
+        "quantity": 2,
+        "unit": "個",
+        "grams": 500
+      },
+      {
+        "name": "バター",
+        "quantity": 20,
+        "unit": "g",
+        "grams": null
+      },
+      {
+        "name": "砂糖",
+        "quantity": 2,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "シナモン",
+        "quantity": null,
+        "unit": "少々",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "りんごの芯をくり抜く"
+      },
+      {
+        "body": "くり抜いた穴にバターと砂糖を詰める"
+      },
+      {
+        "body": "180℃のオーブンで30分焼く"
+      },
+      {
+        "body": "シナモンをふる"
+      }
+    ]
+  },
+  {
+    "name": "ゆで卵",
+    "category": "その他",
+    "description": null,
+    "cook_minutes": null,
+    "servings": null,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "卵",
+        "quantity": 4,
+        "unit": "個",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "沸騰した湯に卵を入れ、7分ゆでる"
+      },
+      {
+        "body": "冷水にとって殻をむく"
+      }
+    ]
+  },
+  {
+    "name": "マカロニサラダ",
+    "category": "副菜",
+    "description": "マヨネーズ味の、定番のサラダ。",
+    "cook_minutes": 25,
+    "servings": 4,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "マカロニ",
+        "quantity": 1.5,
+        "unit": "カップ",
+        "grams": null
+      },
+      {
+        "name": "きゅうり",
+        "quantity": 0.25,
+        "unit": "本",
+        "grams": null
+      },
+      {
+        "name": "ハム",
+        "quantity": 3,
+        "unit": "枚",
+        "grams": null
+      },
+      {
+        "name": "マヨネーズ",
+        "quantity": 3.33,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "牛乳",
+        "quantity": 0.33,
+        "unit": "カップ",
+        "grams": null
+      },
+      {
+        "name": "こしょう",
+        "quantity": null,
+        "unit": "少々",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "マカロニをゆでて冷ます"
+      },
+      {
+        "body": "きゅうりとハムを切る"
+      },
+      {
+        "body": "すべての材料を混ぜる"
+      }
+    ]
+  },
+  {
+    "name": "インド風 鳥からあげ",
+    "category": "主菜",
+    "description": "本格インド風の唐揚げです。",
+    "cook_minutes": null,
+    "servings": 1,
+    "is_favorite": false,
+    "ingredients": [
+      {
+        "name": "鶏もも肉",
+        "quantity": 1,
+        "unit": "枚",
+        "grams": 200
+      },
+      {
+        "name": "片栗粉",
+        "quantity": 0.5,
+        "unit": "カップ",
+        "grams": 65
+      },
+      {
+        "name": "カレー粉",
+        "quantity": 1,
+        "unit": "大さじ",
+        "grams": null
+      },
+      {
+        "name": "ヨーグルト",
+        "quantity": 100,
+        "unit": "g",
+        "grams": null
+      },
+      {
+        "name": "揚げ油",
+        "quantity": null,
+        "unit": "適量",
+        "grams": null
+      }
+    ],
+    "steps": [
+      {
+        "body": "揚げ油のほかの材料を混ぜて、30分おく"
+      },
+      {
+        "body": "油で揚げる"
+      }
+    ]
+  }
+]
