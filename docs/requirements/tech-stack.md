@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.13 |
+| 版 | 0.14 |
 | 更新日 | 2026-12-24 |
 | 状態 | 確認済み |
 | 上位文書 | [要件定義書](requirements.md) |
@@ -12,11 +12,11 @@
 
 | 役割 | 技術 | 版 | ひとこと |
 |---|---|---|---|
-| 画面 | Next.js / React | 16.5.1 / 19.3.1 | React のフレームワーク |
+| 画面 | Next.js / React | 16.5.3 / 19.3.1 | React のフレームワーク |
 | 画面の言語 | TypeScript | 6.0.3 | 型のある JavaScript |
 | 画面の見た目 | Tailwind CSS / @tailwindcss/turbopack | 4.3.5 / 4.3.5 | CSS をクラス名で書く仕組みと、そのビルド用の部品 |
 | 画面の動き | GSAP / @gsap/react | 3.15.1 / 2.1.2(2026-12-17 に導入。プロトタイプと同じ GSAP の版) | アニメーションの部品。**本番でも使う(決定)**。npm のパッケージとして導入し、ビルドに含める(CDN は使わない)。「動きを減らす」設定のときは動かさない |
-| コードの検査 | ESLint / eslint-config-next | 10.16.0 / 16.5.1 | 書き方の誤りを見つける(開発のときだけ使う) |
+| コードの検査 | ESLint / eslint-config-next | 10.16.0 / 16.5.3 | 書き方の誤りを見つける(開発のときだけ使う) |
 | 画面の部品 | shadcn/ui(`shadcn` CLI 4.24.1、`@base-ui/react` 1.9.0、`class-variance-authority` 0.7.1、`cn` 0.5.2、`lucide-react` 1.94.0、`tw-animate-css` 1.5.0) | 2026-12-17 に導入。静的エクスポートで動くことを確認(下の「手元で動かして確認したこと」) | ボタンなどの部品のソースを、プロジェクトの中に入れて使う仕組み。**採用(決定)** |
 | 検索の入力候補の読み | @patdx/kuromoji(kuromoji.js のフォーク) | 1.0.4(Apache-2.0。ライセンスは、非機能要件の6章) | 漢字の読みを調べる(F-12)。辞書を含めて、6章のとおり、自分のサーバーから配る |
 | API | FastAPI / Uvicorn | 0.167 / 0.56 | Uvicorn は Python の実行サーバー |
@@ -59,7 +59,7 @@
 ### ESLint の版と、残る警告
 ESLint 9 系は 2026-08-06 から EOL(サポート終了)のため、現行の 10.16.0 を使います。
 
-`eslint-config-next` 16.5.1 が内部で使う次の部品は、対応範囲(peer。一緒に使う部品の版の条件)が ESLint 9 までのため、インストール時に `ERESOLVE` の警告が出ます。
+`eslint-config-next` 16.5.3 が内部で使う次の部品は、対応範囲(peer。一緒に使う部品の版の条件)が ESLint 9 までのため、インストール時に `ERESOLVE` の警告が出ます。
 
 | 部品 | 版 |
 |---|---|
@@ -91,13 +91,13 @@ ESLint 9 系は 2026-08-06 から EOL(サポート終了)のため、現行の 1
 | `globals.css` の `--font-sans` が、自分自身を参照する形になっている(shadcn の `init` が生成)。文字のフォントが、意図どおりか | 直した。Windows の日本語のフォント(Yu Gothic UI、Meiryo)を指定している |
 | GSAP を、Next.js の静的エクスポートで使う動き(`useGSAP`、動きを減らす設定の `gsap.matchMedia()`) | 動いた。画面の自動テスト([motion.spec.ts](../../frontend/e2e/motion.spec.ts))で確認し、静的エクスポートのビルドも成功した |
 
-**Next.js の脆弱性(2026-12-24 に、[公式の発表](https://github.com/vercel/next.js/security/advisories)で確認)**: 2026-12-15 に7件が発表され、使っている 16.5.1 も対象の版に入っています(修正版は 16.5.2 以上)。`npm audit` には、まだ出ません。次の理由から、このアプリは影響を受けないと判断しました。
+**Next.js の脆弱性(2026-12-24 に、[公式の発表](https://github.com/vercel/next.js/security/advisories)で確認)**: 2026-12-15 に7件が発表され、それまで使っていた 16.5.1 も対象の版でした(修正版は 16.5.2 以上)。**2026-12-24 に、16.5.3 へ更新しました**([イシュー #94](https://github.com/hmasu158648/RECIPEMANAGEMENT/issues/94))。`npm audit` には出ていなかったため、公式の発表も見る必要があります。
+
+更新の前も、次の理由から、このアプリは影響を受けないと判断していました。
 
 - 本番は静的ファイルだけを配り、Next.js のサーバーを動かさない。画像の最適化、middleware、Route Handler、Server Action は使っていない。
 - `next/font/google` は使っていない。ビルドの出力先(`distDir`)を、公開するフォルダの中に置いていない。
 - `<Link>` のリンク先は、アプリの中の決まった画面と、レシピの番号だけ。利用者が入力した文字は入らない。
-
-それでも、修正済みの版を使うほうが安全なので、16.5.3 への更新を [イシュー #94](https://github.com/hmasu158648/RECIPEMANAGEMENT/issues/94) で進めます。
 
 ### EC2 に入れるソフト
 確認元は、[Amazon Linux 2023 のパッケージ一覧](https://docs.aws.amazon.com/linux/al2023/release-notes/all-packages-AL2023.12.html)(AWS 公式。2023.12.20261021 版)です。
