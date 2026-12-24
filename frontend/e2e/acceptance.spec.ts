@@ -51,6 +51,10 @@ async function pickOption(page: Page, combobox: string, option: string | RegExp)
   await page.getByRole("option", { name: option, exact: typeof option === "string" }).click();
 }
 
+/** 選択欄に、いま出ている値(右端の ▼ は含めない) */
+const chosen = (page: Page, combobox: string) =>
+  page.getByRole("combobox", { name: combobox }).locator("[data-slot=select-value]");
+
 /** 登録画面で、必須項目を入れる */
 async function fillRequired(page: Page, name = "テスト料理") {
   await page.getByLabel("レシピ名(必須)").fill(name);
@@ -90,8 +94,6 @@ test.describe("F-01 登録", () => {
     await page.goto("/recipes/new");
     await page.getByLabel("レシピ名(必須)").fill("あ".repeat(101));
     await page.getByLabel("説明", { exact: true }).fill("あ".repeat(1001));
-    await page.getByLabel("調理時間(分)").fill("0");
-    await page.getByLabel("人数(人分)").fill("101");
     await page.getByLabel("材料1の名前").fill("あ".repeat(101));
     await page.getByLabel("材料1の数量").fill("0");
     await pickOption(page, "材料1の単位", "g");
@@ -101,8 +103,6 @@ test.describe("F-01 登録", () => {
     for (const message of [
       "レシピ名は100文字までです",
       "説明は1000文字までです",
-      "調理時間は1〜1440の整数で入力してください",
-      "人数は1〜100の整数で入力してください",
       "材料名は100文字までです",
       /数量は、0\.5・1\/2・1 1\/2 のように/,
       /目安は0より大きく999999\.9まで/,
@@ -111,6 +111,31 @@ test.describe("F-01 登録", () => {
       await expect(page.getByText(message)).toBeVisible();
     }
     await expect(page).toHaveURL(/\/recipes\/new$/);
+  });
+
+  test("調理時間は5〜180分(5分単位)、人数は1〜10人分から選べる。「選ばない」で空欄に戻り、未入力で保存される", async ({ page, request }) => {
+    await page.goto("/recipes/new");
+    await fillRequired(page);
+    const minutes = page.getByRole("combobox", { name: "調理時間" });
+    const servings = page.getByRole("combobox", { name: "人数" });
+    await expect(chosen(page, "調理時間")).toHaveText(""); // 初めは空欄
+    await expect(chosen(page, "人数")).toHaveText("");
+
+    await minutes.click();
+    await expect(page.getByRole("option")).toHaveText(["選ばない", ...Array.from({ length: 36 }, (_, i) => `${(i + 1) * 5}分`)]);
+    await page.getByRole("option", { name: "15分", exact: true }).click();
+    await expect(chosen(page, "調理時間")).toHaveText("15分");
+    await servings.click();
+    await expect(page.getByRole("option")).toHaveText(["選ばない", ...Array.from({ length: 10 }, (_, i) => `${i + 1}人分`)]);
+    await page.getByRole("option", { name: "3人分", exact: true }).click();
+    await expect(chosen(page, "人数")).toHaveText("3人分");
+
+    await pickOption(page, "人数", "選ばない");
+    await expect(chosen(page, "人数")).toHaveText("");
+    await save(page).click();
+    await expect(page.getByRole("heading", { level: 1, name: "テスト料理" })).toBeVisible();
+    const [{ id }] = await (await request.get("/api/recipes")).json();
+    expect(await (await request.get(`/api/recipes/${id}`)).json()).toMatchObject({ cook_minutes: 15, servings: null });
   });
 
   test("数量は「0.5」「1/2」「1 1/2」で入れられ、0.5 は「1/2」と表示される。1/0 や文字は保存されない", async ({ page }) => {
@@ -283,7 +308,7 @@ test.describe("F-04 編集・F-05 削除", () => {
     const id = await seed(request, { name: "編集前", category: CATEGORY.主菜, cookMinutes: 20 });
     await page.goto(`/recipes/edit?id=${id}`);
     await expect(page.getByLabel("レシピ名(必須)")).toHaveValue("編集前");
-    await expect(page.getByLabel("調理時間(分)")).toHaveValue("20");
+    await expect(chosen(page, "調理時間")).toHaveText("20分");
     await page.getByLabel("レシピ名(必須)").fill("編集後");
     await save(page).click();
     await expect(page.getByRole("heading", { level: 1, name: "編集後" })).toBeVisible();
@@ -291,6 +316,25 @@ test.describe("F-04 編集・F-05 削除", () => {
     await page.goto("/");
     await expect(rowLink(page, "編集後")).toBeVisible();
     await expect(rowLink(page, "編集前")).toHaveCount(0);
+  });
+
+  test("編集: 調理時間と人数が一覧にない値でも、選ばれた状態で開き、そのまま保存しても変わらない", async ({ page, request }) => {
+    const created = await request.post("/api/recipes", {
+      data: { name: "一覧にない値", category_id: CATEGORY.主菜, cook_minutes: 12, servings: 12, ingredients: [{ name: "材料A" }], steps: [{ body: "手順A" }] },
+    });
+    const { id } = await created.json();
+    await page.goto(`/recipes/edit?id=${id}`);
+    const minutes = page.getByRole("combobox", { name: "調理時間" });
+    await expect(chosen(page, "調理時間")).toHaveText("12分");
+    await expect(chosen(page, "人数")).toHaveText("12人分");
+    // ほかの値を選んだあとでも、元の値に戻せる(並びは、数の順)
+    await pickOption(page, "調理時間", "30分");
+    await minutes.click();
+    await expect(page.getByRole("option").nth(3)).toHaveText("12分");
+    await page.getByRole("option", { name: "12分", exact: true }).click();
+    await save(page).click();
+    await expect(page.getByRole("heading", { level: 1, name: "一覧にない値" })).toBeVisible();
+    expect(await (await request.get(`/api/recipes/${id}`)).json()).toMatchObject({ cook_minutes: 12, servings: 12 });
   });
 
   test("編集: 保存せずに戻ると、内容は変わらない(入力の条件は登録と同じ)", async ({ page, request }) => {
@@ -465,7 +509,7 @@ test.describe("F-10 複製", () => {
     await page.goto(`/recipes/detail?id=${id}`);
     await page.getByRole("link", { name: "複製" }).click();
     await expect(page.getByLabel("レシピ名(必須)")).toHaveValue("元の料理(コピー)");
-    await expect(page.getByLabel("調理時間(分)")).toHaveValue("25");
+    await expect(chosen(page, "調理時間")).toHaveText("25分");
     await expect(page.getByLabel("材料1の名前")).toHaveValue("具A");
     await expect(page.getByLabel("手順1", { exact: true })).toHaveValue("元の手順");
     expect(await (await request.get("/api/recipes")).json()).toHaveLength(1); // 保存するまで増えない
