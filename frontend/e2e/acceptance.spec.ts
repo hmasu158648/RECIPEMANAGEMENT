@@ -63,6 +63,16 @@ async function fillRequired(page: Page, name = "テスト料理") {
   await page.getByLabel("手順1", { exact: true }).fill("手順A");
 }
 
+/** 成功のお知らせが出て、3秒たつと消える(前後1秒ほどの、ずれは許す) */
+async function expectNoticeForThreeSeconds(page: Page, text: string) {
+  await expect(notice(page)).toHaveText(text);
+  const shown = Date.now();
+  await expect(notice(page)).toBeHidden({ timeout: 6000 });
+  const seconds = (Date.now() - shown) / 1000;
+  expect(seconds).toBeGreaterThan(2);
+  expect(seconds).toBeLessThan(4);
+}
+
 const save = (page: Page) => page.getByRole("button", { name: "保存" });
 
 // ---------------------------------------------------------------- F-01 登録
@@ -73,8 +83,7 @@ test.describe("F-01 登録", () => {
     await fillRequired(page, "新しい料理");
     await save(page).click();
     await expect(page.getByRole("heading", { level: 1, name: "新しい料理" })).toBeVisible();
-    await expect(notice(page)).toHaveText("登録しました");
-    await expect(notice(page)).toBeHidden({ timeout: 6000 });
+    await expectNoticeForThreeSeconds(page, "登録しました");
   });
 
   test("必須が空(空白だけも空)なら、保存されず、足りない項目が出る", async ({ page, request }) => {
@@ -111,6 +120,36 @@ test.describe("F-01 登録", () => {
       await expect(page.getByText(message)).toBeVisible();
     }
     await expect(page).toHaveURL(/\/recipes\/new$/);
+  });
+
+  test("数量とグラム数は、上限と小数の桁数を超えると、保存されず、理由が出る", async ({ page }) => {
+    await page.goto("/recipes/new");
+    await fillRequired(page);
+    await pickOption(page, "材料1の単位", "g");
+    const quantityError = page.getByText(/数量は、0\.5・1\/2・1 1\/2 のように/);
+    const gramsError = page.getByText(/目安は0より大きく999999\.9まで/);
+
+    for (const bad of ["-1", "100000", "0.125"]) {
+      await page.getByLabel("材料1の数量").fill(bad);
+      await save(page).click();
+      await expect(quantityError, `数量 ${bad}`).toBeVisible();
+      await page.getByLabel("材料1の数量").fill("1"); // 次の値のために、誤りを消しておく
+      await expect(quantityError).toBeHidden();
+    }
+    for (const bad of ["-1", "1000000", "0.25"]) {
+      await page.getByLabel("材料1の目安(g)").fill(bad);
+      await save(page).click();
+      await expect(gramsError, `グラム数 ${bad}`).toBeVisible();
+      await page.getByLabel("材料1の目安(g)").fill("1");
+      await expect(gramsError).toBeHidden();
+    }
+    await expect(page).toHaveURL(/\/recipes\/new$/);
+
+    // 上限ちょうどは、保存できる
+    await page.getByLabel("材料1の数量").fill("99999.99");
+    await page.getByLabel("材料1の目安(g)").fill("999999.9");
+    await save(page).click();
+    await expect(page.getByRole("button", { name: "材料A 99999.99 g (約999999.9g)" })).toBeVisible();
   });
 
   test("調理時間は5〜180分(5分単位)、人数は1〜10人分から選べる。「選ばない」で空欄に戻り、未入力で保存される", async ({ page, request }) => {
@@ -205,14 +244,23 @@ test.describe("F-01 登録", () => {
     await expect(page.getByRole("button", { name: "丙 100 g" })).toBeVisible();
   });
 
-  test("材料の行は、1件以上50件以下。50件で追加できなくなり、1件では削除できない", async ({ page }) => {
-    await page.goto("/recipes/new");
-    await expect(page.getByRole("button", { name: "材料1を削除" })).toBeDisabled();
-    const add = page.getByRole("button", { name: "+ 材料を追加" });
-    for (let i = 0; i < 49; i++) await add.click();
-    await expect(page.getByLabel("材料50の名前")).toBeVisible();
-    await expect(add).toBeDisabled();
-  });
+  for (const { kind, last } of [
+    { kind: "材料", last: "材料50の名前" },
+    { kind: "手順", last: "手順50" },
+  ]) {
+    test(`${kind}の行は、1件以上50件以下。50件で追加できなくなり、1件では削除できない`, async ({ page }) => {
+      await page.goto("/recipes/new");
+      await expect(page.getByRole("button", { name: `${kind}1を削除` })).toBeDisabled();
+      const add = page.getByRole("button", { name: `+ ${kind}を追加` });
+      for (let i = 0; i < 49; i++) await add.click();
+      await expect(page.getByLabel(last, { exact: true })).toBeVisible();
+      await expect(add).toBeDisabled();
+      // 1行消すと、また追加できる
+      await page.getByRole("button", { name: `${kind}50を削除` }).click();
+      await expect(page.getByLabel(last, { exact: true })).toHaveCount(0);
+      await expect(add).toBeEnabled();
+    });
+  }
 
   test("挿入と入れ替えのあと、画面の上からの順番で保存され、詳細も同じ順で出る", async ({ page }) => {
     await page.goto("/recipes/new");
@@ -295,6 +343,60 @@ test.describe("F-03 詳細", () => {
     await expect(page.getByRole("button", { name: "1. ひとつめ" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("人数、目安のグラム数、お気に入りの状態も出る。一覧には、日時が出ない", async ({ page, request }) => {
+    const created = await request.post("/api/recipes", {
+      data: {
+        name: "全項目の料理", category_id: CATEGORY.主食, servings: 4,
+        ingredients: [{ name: "米", quantity: 2, unit: "カップ", grams: 340.5 }], steps: [{ body: "炊く" }],
+      },
+    });
+    const { id } = await created.json();
+    await request.patch(`/api/recipes/${id}/favorite`, { data: { is_favorite: true } });
+    await page.goto(`/recipes/detail?id=${id}`);
+    await expect(page.getByText("主食 / 4人分")).toBeVisible();
+    await expect(page.getByRole("button", { name: "米 2 カップ (約340.5g)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /全項目の料理: / })).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("link", { name: /一覧へ戻る/ }).click();
+    await expect(rowLink(page, "全項目の料理")).toBeVisible();
+    await expect(page.locator("main, body").first()).not.toContainText(/\d{4}\/\d{2}\/\d{2}/);
+  });
+
+  test("材料の「済み」の印は、もう一度押すと戻る。他の画面へ移っても、元に戻る", async ({ page, request }) => {
+    const id = await seed(request, { name: "印の料理", category: CATEGORY.主菜, ingredients: [{ name: "具" }] });
+    await page.goto(`/recipes/detail?id=${id}`);
+    const item = page.getByRole("button", { name: "具", exact: true });
+    await item.click();
+    await expect(item).toHaveClass(/line-through/);
+    await item.click();
+    await expect(item).not.toHaveClass(/line-through/);
+    await item.click();
+    await expect(item).toHaveClass(/line-through/);
+    await page.getByRole("link", { name: /一覧へ戻る/ }).click();
+    await rowLink(page, "印の料理").click();
+    await expect(item).toBeVisible();
+    await expect(item).not.toHaveClass(/line-through/);
+  });
+
+  test.describe("日本時間ではない地域の PC でも", () => {
+    test.use({ timezoneId: "America/New_York" });
+
+    test("作成日と更新日は、日本時間で出る(日付をまたぐ場合も)", async ({ page, request }) => {
+      const id = await seed(request, { name: "日時の料理", category: CATEGORY.主菜 });
+      // 日時だけを、決まった値に差し替えて表示する
+      await page.route(`**/api/recipes/${id}`, async (route) => {
+        const response = await route.fetch();
+        const recipe = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...recipe, created_at: "2026-12-16T15:30:00Z", updated_at: "2026-12-17T01:30:00Z" },
+        });
+      });
+      await page.goto(`/recipes/detail?id=${id}`);
+      await expect(page.getByText("作成: 2026/12/17 00:30 / 更新: 2026/12/17 10:30")).toBeVisible();
+    });
+  });
+
   test("存在しないレシピは「見つかりません」と出る", async ({ page }) => {
     await page.goto("/recipes/detail?id=999999");
     await expect(page.getByText("レシピが見つかりません")).toBeVisible();
@@ -312,7 +414,7 @@ test.describe("F-04 編集・F-05 削除", () => {
     await page.getByLabel("レシピ名(必須)").fill("編集後");
     await save(page).click();
     await expect(page.getByRole("heading", { level: 1, name: "編集後" })).toBeVisible();
-    await expect(notice(page)).toHaveText("保存しました");
+    await expectNoticeForThreeSeconds(page, "保存しました");
     await page.goto("/");
     await expect(rowLink(page, "編集後")).toBeVisible();
     await expect(rowLink(page, "編集前")).toHaveCount(0);
@@ -359,7 +461,7 @@ test.describe("F-04 編集・F-05 削除", () => {
     await page.getByRole("button", { name: "削除" }).click();
     await page.getByRole("button", { name: "はい" }).click();
     await expect(page.getByText("レシピがまだありません")).toBeVisible();
-    await expect(notice(page)).toHaveText("削除しました");
+    await expectNoticeForThreeSeconds(page, "削除しました");
     expect((await request.get(`/api/recipes/${id}`)).status()).toBe(404);
   });
 });
@@ -431,6 +533,12 @@ test.describe("F-06 カテゴリ・F-07 お気に入り・F-08 検索・F-11 並
     await expect(page.getByText("「玉ねぎ」で 1件")).toBeVisible();
     await page.getByRole("combobox", { name: "レシピ名・材料名で検索" }).fill("");
     await expect(page.getByText("絞り込み: 2件")).toBeVisible();
+
+    // 空白だけにしたときも、同じ
+    await search(page, "玉ねぎ");
+    await expect(page.getByText("「玉ねぎ」で 1件")).toBeVisible();
+    await page.getByRole("combobox", { name: "レシピ名・材料名で検索" }).fill("  ");
+    await expect(page.getByText("絞り込み: 2件")).toBeVisible();
   });
 
   test("F-11 4つの並び順で並ぶ。調理時間が短い順は、未入力が最後。条件は保たれ、詳細から戻っても保たれ、再読み込みで戻る", async ({ page }) => {
@@ -454,12 +562,15 @@ test.describe("F-06 カテゴリ・F-07 お気に入り・F-08 検索・F-11 並
     await expect(page.getByText("「玉ねぎ」で 2件")).toBeVisible();
     expect((await order())[0]).toContain("玉ねぎのみそ汁");
 
-    // 詳細から戻っても保たれる
+    // 詳細から戻っても保たれる(初期値の「新しい順」と区別できるように、「古い順」で確かめる)
+    await pickOption(page, "並び", "古い順");
+    await expect.poll(async () => (await order())[0]).toContain("鶏肉と玉ねぎの炒め物");
     await rowLink(page, "玉ねぎのみそ汁").click();
     await expect(page.getByRole("heading", { level: 1, name: "玉ねぎのみそ汁" })).toBeVisible();
     await page.getByRole("link", { name: /一覧へ戻る/ }).click();
-    await expect(page.getByRole("combobox", { name: "並び" })).toContainText("新しい順");
-    await pickOption(page, "並び", "古い順");
+    await expect(page.getByRole("combobox", { name: "並び" })).toContainText("古い順");
+    await expect(page.getByText("「玉ねぎ」で 2件")).toBeVisible();
+    expect((await order())[0]).toContain("鶏肉と玉ねぎの炒め物");
 
     // 再読み込みで、初期値に戻る
     await page.reload();
@@ -492,6 +603,15 @@ test.describe("F-09 書き出し", () => {
     expect(text).toContain("\n  "); // 人が読める形(インデント付き)
     expect(data.find((r: { name: string }) => r.name === "書き出し一")).toMatchObject({ is_favorite: true });
   });
+
+  test("接続できないときは、「書き出せませんでした」と出る", async ({ page, request }) => {
+    await seed(request, { name: "書き出せない料理", category: CATEGORY.主菜 });
+    await page.goto("/");
+    await expect(rowLink(page, "書き出せない料理")).toBeVisible();
+    await page.route("**/api/recipes/export", (route) => route.abort());
+    await page.getByRole("button", { name: "書き出し", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "書き出せませんでした" })).toBeVisible();
+  });
 });
 
 // ---------------------------------------------------------------- F-10 複製
@@ -520,6 +640,24 @@ test.describe("F-10 複製", () => {
     const all: { name: string; is_favorite: boolean }[] = await (await request.get("/api/recipes")).json();
     expect(all.map((r) => r.name).sort()).toEqual(["元の料理", "元の料理(コピー)"]);
     expect(all.find((r) => r.name === "元の料理")?.is_favorite).toBe(true); // 元は変わらない
+  });
+
+  test("説明、人数、数量・単位・グラム数もコピーされる。名前が長いときは、全体が100文字になるように削る", async ({ page, request }) => {
+    const created = await request.post("/api/recipes", {
+      data: {
+        name: "あ".repeat(100), category_id: CATEGORY.主菜, description: "元の説明", servings: 3,
+        ingredients: [{ name: "具A", quantity: 2, unit: "個", grams: 50 }], steps: [{ body: "元の手順" }],
+      },
+    });
+    const { id } = await created.json();
+    await page.goto(`/recipes/new?from=${id}`);
+    await expect(page.getByLabel("レシピ名(必須)")).toHaveValue(`${"あ".repeat(95)}(コピー)`);
+    await expect(chosen(page, "カテゴリ(必須)")).toContainText("主菜");
+    await expect(page.getByLabel("説明", { exact: true })).toHaveValue("元の説明");
+    await expect(chosen(page, "人数")).toHaveText("3人分");
+    await expect(page.getByLabel("材料1の数量")).toHaveValue("2");
+    await expect(chosen(page, "材料1の単位")).toHaveText("個");
+    await expect(page.getByLabel("材料1の目安(g)")).toHaveValue("50");
   });
 
   test("[キャンセル] で元の詳細に戻る。存在しないレシピの複製は「見つかりません」", async ({ page, request }) => {
