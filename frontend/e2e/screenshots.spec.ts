@@ -184,8 +184,10 @@ test("@screenshots 登録(入力済み)", async ({ page }) => {
   await page.getByLabel("レシピ名(必須)").fill("オムライス");
   await page.getByRole("combobox", { name: "カテゴリ(必須)" }).click();
   await page.getByRole("option", { name: /主食/ }).click();
-  await page.getByLabel("調理時間(分)").fill("25");
-  await page.getByLabel("人数(人分)").fill("2");
+  await page.getByRole("combobox", { name: "調理時間" }).click();
+  await page.getByRole("option", { name: "25分", exact: true }).click();
+  await page.getByRole("combobox", { name: "人数" }).click();
+  await page.getByRole("option", { name: "2人分", exact: true }).click();
   await page.getByLabel("材料1の名前").fill("卵");
   await page.getByLabel("材料1の数量").fill("4");
   await page.getByRole("combobox", { name: "材料1の単位" }).click();

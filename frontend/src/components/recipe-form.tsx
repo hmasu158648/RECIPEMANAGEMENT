@@ -43,6 +43,11 @@ type Props = {
 };
 
 const NO_UNIT = "none";
+const NOT_CHOSEN = "none";
+
+// 一覧に出す値(docs/requirements/functional.md の1.2)
+const COOK_MINUTES = Array.from({ length: 36 }, (_, i) => (i + 1) * 5); // 5〜180分
+const SERVINGS = Array.from({ length: 10 }, (_, i) => i + 1); // 1〜10人分
 
 // ---------- 行の並べ替え(材料と手順で共通) ----------
 
@@ -217,24 +222,26 @@ export function RecipeForm({ heading, note, initial, categories, cancelHref, onS
         </Field>
 
         <div className="flex gap-6">
-          <Field label="調理時間(分)" error={form.errors.cookMinutes} id="cookMinutes">
-            <Input
+          <Field label="調理時間" error={form.errors.cookMinutes} id="cookMinutes">
+            <NumberSelect
               id="cookMinutes"
-              inputMode="numeric"
-              className="w-28"
+              options={COOK_MINUTES}
+              suffix="分"
+              saved={initial.cookMinutes}
               value={form.cookMinutes}
-              aria-invalid={!!form.errors.cookMinutes}
-              onChange={(e) => set("cookMinutes", e.target.value)}
+              invalid={!!form.errors.cookMinutes}
+              onChange={(value) => set("cookMinutes", value)}
             />
           </Field>
-          <Field label="人数(人分)" error={form.errors.servings} id="servings">
-            <Input
+          <Field label="人数" error={form.errors.servings} id="servings">
+            <NumberSelect
               id="servings"
-              inputMode="numeric"
-              className="w-28"
+              options={SERVINGS}
+              suffix="人分"
+              saved={initial.servings}
               value={form.servings}
-              aria-invalid={!!form.errors.servings}
-              onChange={(e) => set("servings", e.target.value)}
+              invalid={!!form.errors.servings}
+              onChange={(value) => set("servings", value)}
             />
           </Field>
         </div>
@@ -473,6 +480,44 @@ function Field({ label, error, id, children }: { label: string; error?: string; 
   );
 }
 
+type NumberSelectProps = {
+  id: string;
+  options: number[];
+  suffix: string;
+  /** 開いたときの値。一覧になければ、一覧に加える(登録済みの値を、消したり変えたりしないため) */
+  saved: string;
+  value: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+};
+
+/** 数を一覧から選ぶ欄(任意の項目)。選んでいないときは、空欄で表示する */
+function NumberSelect({ id, options, suffix, saved, value, invalid, onChange }: NumberSelectProps) {
+  const numbers = saved === "" ? options : [...new Set([...options, Number(saved)])].sort((a, b) => a - b);
+  const items = numbers.map((n) => ({ value: String(n), label: `${n}${suffix}` }));
+  return (
+    <Select
+      items={items}
+      value={value === "" ? null : value}
+      onValueChange={(next) => onChange(!next || next === NOT_CHOSEN ? "" : next)}
+    >
+      <SelectTrigger id={id} className="w-32" aria-invalid={invalid}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} className="max-h-72">
+        <SelectItem value={NOT_CHOSEN} className="text-muted-foreground">
+          選ばない
+        </SelectItem>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function RowErrors({ messages }: { messages: (string | undefined)[] }) {
   const shown = messages.filter(Boolean);
   if (shown.length === 0) return null;
@@ -499,21 +544,25 @@ type RowButtonsProps = {
 
 /** 各行の右の、↑ ↓ ＋ × の4つのボタン */
 function RowButtons(p: RowButtonsProps) {
-  const base = "size-8 px-0";
+  const base = "size-8 px-0 hover:brightness-95";
+  // 役割ごとの色(docs/requirements/screens.md の5章)
+  const move = `${base} border-row-move-line bg-row-move-soft text-row-move hover:bg-row-move-soft hover:text-row-move`;
+  const add = `${base} border-row-add-line bg-row-add-soft text-row-add hover:bg-row-add-soft hover:text-row-add`;
+  const remove = `${base} border-row-remove-line bg-row-remove-soft text-row-remove hover:bg-row-remove-soft hover:text-row-remove`;
   // 細い文字だと見づらいので、線の太いアイコンにする(名前は aria-label が受け持つ)
   const icon = { size: 18, strokeWidth: 2.75, "aria-hidden": true } as const;
   return (
     <div className="flex gap-1">
-      <Button type="button" variant="outline" className={base} data-action="up" aria-label={`${p.label}を1つ上へ`} title="1つ上へ" disabled={!p.canUp} onClick={p.onUp}>
+      <Button type="button" variant="outline" className={move} data-action="up" aria-label={`${p.label}を1つ上へ`} title="1つ上へ" disabled={!p.canUp} onClick={p.onUp}>
         <ArrowUp {...icon} />
       </Button>
-      <Button type="button" variant="outline" className={base} data-action="down" aria-label={`${p.label}を1つ下へ`} title="1つ下へ" disabled={!p.canDown} onClick={p.onDown}>
+      <Button type="button" variant="outline" className={move} data-action="down" aria-label={`${p.label}を1つ下へ`} title="1つ下へ" disabled={!p.canDown} onClick={p.onDown}>
         <ArrowDown {...icon} />
       </Button>
-      <Button type="button" variant="outline" className={base} data-action="insert" aria-label={`${p.label}の下に行を追加`} title="下に行を追加" disabled={!p.canInsert} onClick={p.onInsert}>
+      <Button type="button" variant="outline" className={add} data-action="insert" aria-label={`${p.label}の下に行を追加`} title="下に行を追加" disabled={!p.canInsert} onClick={p.onInsert}>
         <Plus {...icon} />
       </Button>
-      <Button type="button" variant="outline" className={base} data-action="remove" aria-label={`${p.label}を削除`} title="この行を削除" disabled={!p.canRemove} onClick={p.onRemove}>
+      <Button type="button" variant="outline" className={remove} data-action="remove" aria-label={`${p.label}を削除`} title="この行を削除" disabled={!p.canRemove} onClick={p.onRemove}>
         <X {...icon} />
       </Button>
     </div>

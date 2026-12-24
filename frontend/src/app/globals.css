@@ -30,6 +30,15 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-bookmark: var(--bookmark);
+  --color-row-move: var(--row-move);
+  --color-row-move-soft: var(--row-move-soft);
+  --color-row-move-line: var(--row-move-line);
+  --color-row-add: var(--row-add);
+  --color-row-add-soft: var(--row-add-soft);
+  --color-row-add-line: var(--row-add-line);
+  --color-row-remove: var(--row-remove);
+  --color-row-remove-soft: var(--row-remove-soft);
+  --color-row-remove-line: var(--row-remove-line);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger-soft: var(--danger-soft);
@@ -64,6 +73,16 @@
   --success: #1e7a3c;
   --success-soft: #e6f4ea;
   --danger-soft: #fbe9e7;
+  /* 材料と手順の行のボタン。記号と背景(soft)の色の差は 4.5:1 以上 */
+  --row-move: #6b5a45; /* 動かす: ベージュ */
+  --row-move-soft: #f1ebe2;
+  --row-move-line: #ddd2c2;
+  --row-add: #5f6534; /* 増やす: オリーブ */
+  --row-add-soft: #eeefdf;
+  --row-add-line: #d8dabd;
+  --row-remove: #96492a; /* 消す: テラコッタ */
+  --row-remove-soft: #f7e9e1;
+  --row-remove-line: #e8cdbf;
 }
 
 @layer base {
