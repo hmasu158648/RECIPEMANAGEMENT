@@ -9,8 +9,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "e2e": "playwright test --grep-invert @screenshots",
-    "screenshots": "playwright test --grep @screenshots"
+    "e2e": "playwright test --grep-invert \"@screenshots|@demo\"",
+    "screenshots": "playwright test --grep @screenshots",
+    "demo": "playwright test --grep @demo"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

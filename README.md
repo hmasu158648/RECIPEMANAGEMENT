@@ -4,6 +4,10 @@
 
 > **現在の状況:** 手元と AWS(EC2 と RDS)の両方で動くことを確認しています。API のテスト134件と、画面の自動テスト54件が通っています。AWS の環境は、費用を抑えるため、使うときだけ作ります(ふだんは削除しています)。
 
+![レシピを検索し、登録して、削除するまでの操作の様子](docs/images/demo.gif)
+
+手元の環境で、Chrome を自動で操作して録画したものです。AWS で動かした画面は、[画面のスクリーンショット](#画面のスクリーンショット)にあります。
+
 ## できること
 
 - レシピ(名前、カテゴリ、材料、手順)の登録・編集・削除
@@ -199,7 +203,8 @@ npm run e2e
 | shadcn/ui の部品(`@base-ui/react`、`cn`、`tw-animate-css`) | 画面の部品(ボタン、入力欄、選択など) | MIT |
 | `class-variance-authority` | 部品の見た目の切り替え | Apache-2.0 |
 | Lucide(`lucide-react`。しおり、行のボタンなどのアイコン) | アイコン | ISC |
-| Playwright(`@playwright/test`。開発のときだけ使う) | 画面の自動テスト | Apache-2.0 |
+| Playwright(`@playwright/test`。開発のときだけ使う) | 画面の自動テストと、操作の様子の録画 | Apache-2.0 |
+| sharp(Next.js と一緒に入る。開発のときだけ使う) | 録画を、動く画像(GIF)にする | Apache-2.0 |
 | GSAP(`gsap`、`@gsap/react`) | 画面の動き(画面の切り替え、通知、ダイアログ、一覧、行の追加・削除)。「動きを減らす」設定のときは動かさない | GSAP の標準の無料ライセンス |
 
 ### 辞書の著作権表示
@@ -307,3 +312,14 @@ EC2 と RDS で動かして撮りました(2026-12-24)。
 cd frontend
 npm run screenshots
 ```
+
+### 操作の様子(動く画像)
+
+この README の最初にある動く画像も、次のコマンドで撮り直せます。Chrome を自動で操作して録画し、`docs/images/demo.gif` に保存します。操作の流れは、[frontend/e2e/demo.spec.ts](frontend/e2e/demo.spec.ts) に書いています。
+
+```bash
+cd frontend
+npm run demo
+```
+
+どちらも、MySQL を先に起動しておいてください。ふだんのデータには触れません。
