@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     mysql_user: str = "recipe_app"
     # SecretStr は、画面やログに値がそのまま出ないようにする型
     mysql_password: SecretStr
+    # RDS の証明書のファイル。書いたときだけ、暗号化して接続し、接続先が本物かを確かめる
+    db_ssl_ca: Path | None = None
 
 
 @lru_cache
