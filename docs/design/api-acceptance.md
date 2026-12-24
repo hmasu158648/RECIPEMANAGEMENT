@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.2 |
+| 版 | 0.3 |
 | 更新日 | 2026-12-24 |
-| 状態 | 確認済み |
+| 状態 | 確認待ち |
 | 上位文書 | [機能要件](../requirements/functional.md)、[API 設計](api.md) |
 
 [機能要件](../requirements/functional.md)の受け入れ条件のうち、**API(バックエンド)が関わるもの**が、どのテストで確認できているかをまとめた表です。API のテストは134件で、すべて通っています(2026-12-24)。
@@ -148,7 +148,7 @@
 
 | 確認すること | 確認の方法 |
 |---|---|
-| `<script>` が、ただの文字として保存・返却される(XSS への備え) | 登録: `test_script_tags_are_stored_as_plain_text_and_returned_as_json` |
+| `<script>` が、ただの文字として保存・返却される(XSS への備え) | 登録: `test_script_tags_are_stored_as_plain_text_and_returned_as_json`。画面で実行されないことは、[security.spec.ts](../../frontend/e2e/security.spec.ts) |
 | SQL の文字が、ただの文字になる(SQL インジェクションへの備え) | 登録: `test_sql_in_input_is_just_text`。一覧: `test_sql_in_the_query_is_just_text` |
 | JSON 以外の形式(`text/plain`)の登録が拒否される(CSRF への備え) | 登録: `test_json_body_sent_as_text_plain_is_rejected` |
 | 404(不正な番号を含む)、422(欄ごとの理由)、500(内部情報を出さない) | 土台: `test_missing_item_is_404`、`test_id_that_is_not_an_integer_is_404`、`test_invalid_input_is_422_with_field_and_message`、`test_unexpected_error_is_500_without_internal_details`。各 API の404のテスト |
@@ -156,10 +156,10 @@
 | 4テーブルの照合順序が `utf8mb4_0900_as_ci` | 土台: `test_all_tables_use_the_required_collation` |
 | 大きすぎるリクエストが拒否される(1MB) | **nginx / AWS**: 1MB を超えると413(2026-12-24) |
 | セキュリティヘッダー、CSRF 対策の本番の設定 | **nginx / AWS**: ヘッダーが付き、JSON 以外の登録は422(2026-12-24) |
-| `pip-audit`(脆弱性の検査) | デプロイの前に実行し、既知の脆弱性なし(2026-12-24)。提出の前に、もう一度実行する |
+| `pip-audit`(脆弱性の検査) | デプロイの前に実行し、既知の脆弱性なし。提出の前にも、もう一度実行し、同じ結果だった(どちらも2026-12-24) |
 
 ## 4. まだ確認していないこと
 
 | 項目 | 確認する時期 |
 |---|---|
-| 件数が大きく増えたときの一覧・書き出しの速さ | 想定は100件程度。必要になったときに |
+| 件数が100件を大きく超えたときの、一覧・書き出しの速さ | 100件では、目安に収まることを確認した([非機能要件](../requirements/non-functional.md)の1章)。それ以上は、必要になったときに |
