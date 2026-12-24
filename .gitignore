@@ -32,6 +32,9 @@ __pycache__/
 # 開発サーバーの起動ログ(scripts/dev-restart.mjs が出力する)
 .dev-logs/
 
+# レコードの控え(scripts/aws.mjs down が保存する)
+/backups/
+
 # 個人用の Claude Code 設定
 .claude/settings.local.json
 

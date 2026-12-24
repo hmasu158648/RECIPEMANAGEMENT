@@ -1,0 +1,22 @@
+[Unit]
+Description=Recipe management API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=recipeapp
+EnvironmentFile=/etc/recipeapp.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/recipeapp/backend
+ExecStart=/opt/recipeapp/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+# 異常で終わったら、3秒後に動かし直す
+Restart=always
+RestartSec=3
+# API から、ほかのファイルを書き換えられないようにする
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
