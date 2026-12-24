@@ -4,3 +4,9 @@ output "public_ip" {
   value       = aws_instance.app.public_ip
   sensitive   = true
 }
+
+output "db_host" {
+  description = "RDS の接続先(EC2 からだけつながる)"
+  value       = aws_db_instance.main.address
+  sensitive   = true
+}

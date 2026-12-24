@@ -1,4 +1,4 @@
-# 段階1の決まりが守られているかのテスト。AWS にはつながず、何も作らない(料金もかからない)。
+# 構成の決まりが守られているかのテスト。AWS にはつながず、何も作らない(料金もかからない)。
 # 実行: infra フォルダで terraform test
 
 mock_provider "aws" {}
@@ -6,6 +6,7 @@ mock_provider "aws" {}
 variables {
   my_ip           = "203.0.113.10" # 説明用の架空の IP
   public_key_path = "tests/dummy.pub"
+  db_password     = "dummy-value-for-test" # 説明用の架空の値
 }
 
 run "network_rules" {
@@ -74,6 +75,57 @@ run "auto_setup" {
     condition     = aws_instance.app.user_data_replace_on_change
     error_message = "user_data を変えたら、EC2 を作り直す設定にしてください。"
   }
+}
+
+run "rds_is_private" {
+  command = plan
+
+  assert {
+    condition     = !aws_db_instance.main.publicly_accessible
+    error_message = "RDS を、インターネットに公開しないでください。"
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in [aws_vpc_security_group_ingress_rule.rds_from_ec2, aws_vpc_security_group_egress_rule.ec2_to_rds] :
+      rule.cidr_ipv4 == null && rule.from_port == 3306 && rule.to_port == 3306
+    ])
+    error_message = "RDS との通信は、セキュリティグループを相手にした 3306 だけにしてください。"
+  }
+
+  assert {
+    condition     = aws_db_instance.main.storage_encrypted
+    error_message = "RDS のディスクを暗号化してください。"
+  }
+}
+
+run "rds_free_tier" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_db_instance.main.instance_class == "db.t4g.micro" &&
+      aws_db_instance.main.allocated_storage == 20 &&
+      aws_db_instance.main.max_allocated_storage == null &&
+      !aws_db_instance.main.multi_az
+    )
+    error_message = "RDS は、無料枠に合わせた大きさ(db.t4g.micro、20GB、1台、自動拡張なし)にしてください。"
+  }
+
+  assert {
+    condition     = aws_db_instance.main.skip_final_snapshot && aws_db_instance.main.backup_retention_period == 0
+    error_message = "有料になりうる、AWS 上の控えを作らないでください。"
+  }
+}
+
+run "rejects_weak_password" {
+  command = plan
+
+  variables {
+    db_password = "short"
+  }
+
+  expect_failures = [var.db_password]
 }
 
 run "rejects_everyone" {

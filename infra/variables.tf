@@ -21,3 +21,16 @@ variable "public_key_path" {
     error_message = "公開鍵(.pub で終わるファイル)を指定してください。秘密鍵は指定しないでください。"
   }
 }
+
+# terraform.tfvars には書かない。scripts/aws.mjs が、環境変数で渡す
+variable "db_password" {
+  description = "RDS の管理者のパスワード"
+  type        = string
+  sensitive   = true
+  ephemeral   = true # tfstate にも plan にも保存しない
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{16,41}$", var.db_password))
+    error_message = "db_password は、英数字と _ - で、16文字以上41文字以下にしてください。"
+  }
+}
