@@ -1,4 +1,4 @@
-# EC2 を置くネットワーク。RDS 用の非公開サブネットは、段階2で足す。
+# EC2 を置くネットワーク。RDS 用の非公開サブネットは、rds.tf に書く。
 
 locals {
   name = "recipe-management"

@@ -38,12 +38,12 @@ RaiseTech AIエンジニア育成コース 初級編の最終課題です。提�
 - **一度にまとめて作らない。** EC2 → 動作確認 → RDS → 動作確認 → デプロイの順に進め、各段階の確認と承認が終わってから、次へ進む(`docs/deploy/infrastructure.md` の7章)。
 - 個人の学習用なので、無料枠の対象の大きさと、最小の構成に限る。画面と API は、同じ EC2 に入れる。
 - `infra/` のコードを変えたときは、`apply` の前に、必ず `plan` の内容を見せて、承認をもらう。同じコードでの作り直しは、「AWS を作って」の指示を承認とし、`node scripts/aws.mjs up` で行う(`docs/deploy/infrastructure.md` の7.3)。
-- `terraform destroy` と `node scripts/aws.mjs down` は、明示の指示があるまで実行しない。DB も消えるときは、`yes` を利用者が入力する。
+- `terraform destroy` と `node scripts/aws.mjs down` は、明示の指示があるまで実行しない。レコードの控えを取れないまま DB を消すときは、`yes` を利用者が入力する。
 - セキュリティグループの内向きは、自分の IP のみ。
 - 外向きは、EC2 の 80/443 だけ 0.0.0.0/0 を許可する(承認済みの例外)。RDS には外向きルールを付けない。
 - RDS は外部に公開せず、EC2 からのみ接続できるようにする。
 - SSH 鍵は、このアプリ専用に新しく作る(前回の鍵を使い回さない)。
-- RDS のパスワードは `password_wo` で渡す(Terraform 1.11 以上、AWS プロバイダー 5.88.0 以上。2026-12-23 に公式情報で確認済み)。RDS を作る `apply` は、利用者が自分のターミナルで実行し、パスワードを入力する。
+- RDS のパスワードは `password_wo` で渡す(Terraform 1.11 以上、AWS プロバイダー 5.88.0 以上。2026-12-23 に公式情報で確認済み)。パスワードは、`node scripts/aws.mjs up` が毎回新しく作り、画面にもファイルにも残さない(`docs/deploy/infrastructure.md` の6章)。
 
 ## 秘密情報と公開リポジトリ
 このリポジトリは**公開**です。

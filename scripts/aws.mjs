@@ -8,13 +8,15 @@
 //
 // 安全のための決まり:
 // - up と down は、下見(plan)をファイルに保存し、件数を調べてから、その下見のとおりにだけ実行します。
-//   「追加だけの up」と「DB を含まない down」は、入力なしで進みます。
-//   それ以外(変更や削除が混ざる up、DB も消える down)は、人がターミナルで yes を入力するまで、何もしません。
+//   追加だけの up と、down は、入力なしで進みます(今の DB は空なので、消えて困るレコードがありません)。
+//   変更や削除が混ざる up は、人がターミナルで yes を入力するまで、何もしません。
+// - DB の管理者のパスワードは、up のたびに新しく作り、画面にもファイルにも残しません。
 // - 公開 IP は表示しません(ブラウザのアドレスバーと、SSH の画面には出ます)。
 // - 通信する相手は、AWS と、自分の EC2 だけです。terraform.tfvars や秘密鍵の中身は読みません。
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { isIPv4 } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -26,6 +28,12 @@ const TF_DIR = "-chdir=infra";
 const WAIT_LIMIT_MS = 10 * 60 * 1000;
 const WAIT_INTERVAL_MS = 5000;
 
+// DB の管理者のパスワード(32文字)。使われるのは、RDS を新しく作るときだけ。
+// ほかの操作でも、Terraform が値を求めるので渡すが、password_wo_version が同じなので、RDS は変わらない
+const dbPassword = randomBytes(24).toString("base64url");
+// 引数に書くと、実行中のコマンドの一覧に出るので、環境変数で terraform にだけ渡す
+const envFor = (command) => (command === "terraform" ? { ...process.env, TF_VAR_db_password: dbPassword } : process.env);
+
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function fail(message) {
@@ -35,29 +43,44 @@ function fail(message) {
 
 // 画面をそのまま引き継いで実行する(yes の入力や SSH の操作を、人が行えるようにするため)
 function runInteractive(command, args) {
-  const result = spawnSync(command, args, { cwd: root, stdio: "inherit" });
+  const result = spawnSync(command, args, { cwd: root, stdio: "inherit", env: envFor(command) });
   if (result.error) fail(`${command} を実行できませんでした(${result.error.code})。導入されているか確かめてください。`);
   return result.status ?? 1;
 }
 
-// 出力を画面に出さずに受け取る
-function runQuiet(command, args) {
+// 出力を画面に出さずに受け取る。input は標準入力で渡す
+function runQuiet(command, args, input = "") {
   return new Promise((done) => {
-    const child = spawn(command, args, { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn(command, args, { cwd: root, stdio: ["pipe", "pipe", "ignore"], env: envFor(command) });
     let stdout = "";
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (text) => (stdout += text));
     child.on("error", (error) => fail(`${command} を実行できませんでした(${error.code})。導入されているか確かめてください。`));
     child.on("close", (code) => done({ code, stdout }));
+    child.stdin.on("error", () => {}); // 相手が先に終わったときは、close の code で分かる
+    child.stdin.end(input);
   });
+}
+
+async function getOutput(name) {
+  const { code, stdout } = await runQuiet("terraform", [TF_DIR, "output", "-raw", name]);
+  return code === 0 ? stdout.trim() : "";
 }
 
 // 公開 IP。まだ作っていないときは null
 async function getIp() {
-  const { code, stdout } = await runQuiet("terraform", [TF_DIR, "output", "-raw", "public_ip"]);
-  const ip = stdout.trim();
-  return code === 0 && isIPv4(ip) ? ip : null;
+  const ip = await getOutput("public_ip");
+  return isIPv4(ip) ? ip : null;
 }
+
+// 作り直すたびに新しい EC2 になるので、初めての相手は自動で登録する(登録済みの相手が変わったときは、止まる)
+const sshArgs = (ip) => [
+  "-i", join(homedir(), ".ssh", "recipeapp"),
+  "-o", "StrictHostKeyChecking=accept-new",
+  "-o", "LogLevel=ERROR",
+  "-o", "ConnectTimeout=15",
+  `ec2-user@${ip}`,
+];
 
 // 下見(plan)の件数と、対象の一覧を取り出す。AWS の実物と見比べるが、何も変えない
 async function plan(extraArgs = []) {
@@ -81,7 +104,7 @@ async function plan(extraArgs = []) {
 // 今ある数 = 「全部消すなら、いくつ消えるか」
 const countExisting = async () => (await plan(["-lock=false", "-destroy"])).remove;
 
-// 下見を保存し、check が通ったら、その下見のとおりに実行する。実行したら true、対象がなければ false
+// 下見を保存し、check が通ったら、その下見のとおりに実行する。実行したら対象の一覧、対象がなければ null
 async function planAndApply(planArgs, check) {
   // 下見のファイルには設定値が入るので、一時フォルダに置き、終わったら必ず消す
   const dir = mkdtempSync(join(tmpdir(), "recipe-aws-"));
@@ -90,13 +113,13 @@ async function planAndApply(planArgs, check) {
 
   const result = await plan([`-out=${file}`, ...planArgs]);
   console.log(`下見: 追加 ${result.add}、変更 ${result.change}、削除 ${result.remove}`);
-  if (result.add + result.change + result.remove === 0) return false;
+  if (result.add + result.change + result.remove === 0) return null;
   for (const { action, addr } of result.targets) console.log(`  ${action}: ${addr}`);
   await check(result);
   if (runInteractive("terraform", [TF_DIR, "apply", "-input=false", ...(process.stdout.isTTY ? [] : ["-no-color"]), file]) !== 0) {
     fail("途中で失敗しました。残っている分は、料金がかかることがあります。`node scripts/aws.mjs status` で確かめてください。");
   }
-  return true;
+  return result.targets;
 }
 
 // 取り返しのつかない操作の前に、人の入力を待つ
@@ -119,9 +142,39 @@ async function webResponds(ip) {
   }
 }
 
+// EC2 の中から RDS に接続できるかを確かめる。パスワードが分かるのは、RDS を作った直後だけ
+async function checkDb(ip) {
+  console.log("EC2 から DB に接続できるかを確かめています。");
+  const host = await getOutput("db_host");
+  // 使う部品の版は、API と同じにする
+  const packages = readFileSync(join(root, "backend", "requirements.txt"), "utf8")
+    .split(/\r?\n/)
+    .filter((line) => /^(PyMySQL|cryptography)\b/i.test(line))
+    .map((line) => `'${line.trim()}'`)
+    .join(" ");
+  const setup = [
+    "set -e",
+    "python3.13 -m venv ~/db-check </dev/null",
+    `~/db-check/bin/pip install -q --only-binary=:all: ${packages} </dev/null`,
+    "curl -sSf -o ~/db-check/rds.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem </dev/null",
+    "~/db-check/bin/python -",
+  ].join("; ");
+  const config = JSON.stringify({ host, password: dbPassword, ca: "/home/ec2-user/db-check/rds.pem" });
+  const code = `CONFIG = ${config}\n${readFileSync(join(root, "scripts", "check_db.py"), "utf8")}`;
+  const result = await runQuiet("ssh", ["-o", "BatchMode=yes", ...sshArgs(ip), setup], code);
+  if (result.code !== 0) {
+    fail(`${result.stdout.trim() || "EC2 への SSH か、確認用の部品の導入に失敗しました。"}\nEC2 と RDS は動いていて、料金がかかっています。`);
+  }
+  console.log(result.stdout.trim());
+}
+
 async function up() {
-  console.log("下見をしています。");
-  const applied = await planAndApply([], async ({ change, remove }) => {
+  console.log("下見をしています(RDS を作るときは、全部で10分から15分ほどかかります)。");
+  const applied = await planAndApply([], async ({ change, remove, targets }) => {
+    const isNew = (type) => targets.some((target) => target.type === type && target.action !== "update");
+    if (isNew("aws_instance") && !isNew("aws_db_instance")) {
+      fail("EC2 だけを作り直すと、DB につなげなくなります。何も変えていません。先に `node scripts/aws.mjs down` で全部を消してください。");
+    }
     if (change + remove > 0) await confirm("変更か削除が混ざっています。EC2 が作り直しになると、中のものは消えます。");
   });
   if (!applied) console.log("すでに、コードのとおりに作られています。");
@@ -135,6 +188,7 @@ async function up() {
       console.log(`\n準備が終わりました(${Math.round((Date.now() - start) / 1000)}秒)。ブラウザで開きます。`);
       console.log("アドレスバーに公開 IP が出るので、画像を公開しないでください。");
       console.log("使い終わったら、`node scripts/aws.mjs down` で消してください(つけている間は、料金がかかります)。");
+      if (applied?.some(({ type, action }) => type === "aws_db_instance" && action === "create")) await checkDb(ip);
       // IP は数字と点だけだと確かめてあるので、そのまま渡せる
       spawnSync("cmd", ["/c", "start", "", `http://${ip}/`]);
       return;
@@ -153,11 +207,8 @@ async function up() {
 
 async function down() {
   console.log("下見をしています。");
-  const applied = await planAndApply(["-destroy"], async ({ targets }) => {
-    if (targets.some(({ type }) => type.startsWith("aws_db_instance"))) {
-      await confirm("DB も消えます。中のデータは、元に戻せません。");
-    }
-  });
+  // 段階3でレコードを入れるときに、ここで控えを取り、失敗したら止まるようにする
+  const applied = await planAndApply(["-destroy"], async () => {});
   if (!applied) {
     console.log("AWS には、何も作られていません。");
     return;
@@ -187,13 +238,7 @@ async function status() {
 async function ssh() {
   const ip = await getIp();
   if (!ip) fail("EC2 がありません。先に `node scripts/aws.mjs up` で作ってください。");
-  // 作り直すたびに新しい EC2 になるので、初めての相手は自動で登録する(登録済みの相手が変わったときは、止まる)
-  process.exitCode = runInteractive("ssh", [
-    "-i", join(homedir(), ".ssh", "recipeapp"),
-    "-o", "StrictHostKeyChecking=accept-new",
-    "-o", "LogLevel=ERROR",
-    `ec2-user@${ip}`,
-  ]);
+  process.exitCode = runInteractive("ssh", sshArgs(ip));
 }
 
 const commands = { up, down, status, ssh };
