@@ -75,12 +75,12 @@ flowchart LR
     A -->|暗号化して接続| R[(RDS<br>MySQL)]
 ```
 
-| 部分 | 技術 |
+| 部分 | 技術とバージョン |
 |---|---|
-| 画面 | Next.js、TypeScript、Tailwind CSS |
-| API | Python 3.13、FastAPI、SQLAlchemy |
+| 画面 | Next.js 16.5.3、TypeScript 6.0.3、Tailwind CSS 4.3.5 |
+| API | Python 3.13、FastAPI 0.167.0、SQLAlchemy 2.1.10 |
 | DB | MySQL 8.4 |
-| AWS の構築 | Terraform |
+| AWS の構築 | Terraform 1.17 |
 
 技術を選んだ理由は、[技術選定](docs/requirements/tech-stack.md)にあります。
 
